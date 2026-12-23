@@ -456,6 +456,9 @@ textarea:focus{border-color:var(--menta);background:var(--cartao-alto);
 .fundo__amostra .papel--pontilhado{background-size:13px 13px}
 .fundo__amostra .papel--ondas{background-image:repeating-radial-gradient(circle at 15% 115%,
   var(--risco) 0 1.6px, transparent 1.6px 17px)}
+.amostra-degrade{position:absolute;inset:0;background:
+  radial-gradient(circle at 95% 0%, color-mix(in srgb, var(--menta) 45%, transparent), transparent 65%),
+  radial-gradient(circle at 0% 105%, color-mix(in srgb, var(--menta) 25%, transparent), transparent 60%), var(--fundo)}
 .fundo__nome{display:block;font-size:13.5px;font-weight:600;padding:10px 12px;color:var(--texto);text-align:left}
 .regulador{margin:14px 0}
 .regulador__topo{display:flex;justify-content:space-between;font-size:13.5px;margin-bottom:7px}
@@ -470,8 +473,6 @@ input[type=range]{width:100%;accent-color:var(--menta);height:22px}
   padding:14px; min-height:150px; margin:8px 0 4px; isolation:isolate;
 }
 .previa .previa__papel{position:absolute!important;inset:0;z-index:0;background-position:center}
-.previa .previa__papel[style*='url']{background-size:cover}
-.previa__veu{position:absolute;inset:0;z-index:1;background:var(--fundo)}
 .previa__cartao{
   position:relative; z-index:2; display:flex; align-items:center; gap:11px;
   border-radius:14px; padding:11px 13px; margin-bottom:8px;
@@ -505,10 +506,6 @@ input[type=range]{width:100%;accent-color:var(--menta);height:22px}
   position:fixed; inset:0; z-index:0; pointer-events:none;
   background-size:cover; background-position:center;
 }
-.papel__veu{
-  position:fixed; inset:0; z-index:1; pointer-events:none;
-  background:#000; opacity:var(--veu, 0);
-}
 body.com-fundo{ background:transparent; isolation:isolate }
 /* Por baixo do desenho fica a cor do tema, não o branco do navegador:
    cartão branco sobre página branca sumia no tema claro. */
@@ -526,12 +523,8 @@ body.com-fundo .barra-selecao{
   -webkit-backdrop-filter:blur(var(--desfoque, 0px));
 }
 /* A faixa do título é sólida nos fundos desenhados: transparente, o
-   desenho passava por baixo dela borrado e desencontrado do resto. Só
-   com foto ou vídeo ela vira vidro. */
+   desenho passava por baixo dela borrado e desencontrado do resto. */
 body.com-fundo .barra{ background:var(--fundo) }
-body.fundo-arquivo .barra{ background:transparent; backdrop-filter:blur(var(--desfoque, 0px));
-  -webkit-backdrop-filter:blur(var(--desfoque, 0px)) }
-/* Nos fundos desenhados nada é vidro: o cartão é sólido por inteiro. */
 body.com-fundo:not(.fundo-arquivo) :is(.cartao,.item,.mes-barra,.resumo,.atalho,.lista,.menu,
   .barra-selecao,.painel,.folha,.aj-perfil,.aj-rapido,.inv-heroi,.inv-numero,.inv-acao,.dia-titulo){
   backdrop-filter:none; -webkit-backdrop-filter:none;
@@ -585,24 +578,48 @@ body.com-fundo .folha .conta{
 
 /* Os padrões desenhados, que não precisam de imagem nenhuma. */
 .papel--quadriculado{
-  background-image:
-    linear-gradient(var(--risco) 1px, transparent 1px),
+  --ladrilho:26px;
+  --desenho:linear-gradient(var(--risco) 1px, transparent 1px),
     linear-gradient(90deg, var(--risco) 1px, transparent 1px);
-  background-size:26px 26px;
+  background-image:var(--desenho);
+  background-size:var(--ladrilho) var(--ladrilho);
 }
 .papel--pontilhado{
-  background-image:radial-gradient(var(--risco) 1.8px, transparent 1.8px);
-  background-size:20px 20px;
-}
-.papel--degrade{
-  background-image:linear-gradient(160deg,
-    color-mix(in srgb, var(--menta) 55%, transparent), transparent 55%),
-    linear-gradient(20deg, color-mix(in srgb, var(--menta) 28%, transparent), transparent 60%);
+  --ladrilho:20px;
+  --desenho:radial-gradient(var(--risco) 1.8px, transparent 1.8px);
+  background-image:var(--desenho);
+  background-size:var(--ladrilho) var(--ladrilho);
 }
 .papel--ondas{
-  background-image:repeating-radial-gradient(circle at 20% 110%,
+  --desenho:repeating-radial-gradient(circle at 20% 110%,
     var(--risco) 0 2px, transparent 2px 40px);
+  background-image:var(--desenho);
 }
+
+/* O movimento dos desenhos. O desenho é pintado uma vez só, numa camada
+   maior que a tela, e quem anda é a camada (transform): isso fica na
+   placa de vídeo e não repinta nada. Mexer em background-position
+   repintaria a tela inteira a cada quadro. As miniaturas ficam paradas. */
+#papel:is(.papel--quadriculado,.papel--pontilhado,.papel--ondas){ background-image:none; overflow:hidden }
+#papel:is(.papel--quadriculado,.papel--pontilhado,.papel--ondas)::before{
+  content:''; position:absolute; background-image:var(--desenho); will-change:transform;
+}
+/* Anda exatamente um quadradinho e recomeça: a emenda não aparece. */
+#papel:is(.papel--quadriculado,.papel--pontilhado)::before{
+  inset:calc(var(--ladrilho) * -1); background-size:var(--ladrilho) var(--ladrilho);
+  animation:deslizar 7s linear infinite;
+}
+#papel.papel--pontilhado::before{ animation-duration:6s; animation-direction:reverse }
+@keyframes deslizar{ to{ transform:translate(var(--ladrilho), var(--ladrilho)) } }
+/* As ondas abrem e voltam, como a beira do mar. */
+#papel.papel--ondas::before{
+  inset:0; transform-origin:20% 110%; animation:mare 16s ease-in-out infinite alternate;
+}
+@keyframes mare{ from{ transform:scale(1) } to{ transform:scale(1.14) } }
+/* Com uma janela aberta o fundo descansa: atrás dela há um desfoque, e
+   ele seria refeito a cada quadro. */
+body.com-folha #papel::before, body.com-folha #papel span,
+body.com-folha::before, body.com-folha::after{ animation-play-state:paused !important }
 
 /* Os animados. Movimento lento de propósito: fundo que chama atenção
    atrapalha quem veio ver quanto tem na conta. */
@@ -632,7 +649,8 @@ body.com-fundo .folha .conta{
   to{ transform:translate(10%, 8%) scale(1.3) }
 }
 @media (prefers-reduced-motion:reduce){
-  .papel--bolhas span, .papel--aurora span{ animation:none }
+  .papel--bolhas span, .papel--aurora span, #papel::before,
+  body::before, body::after{ animation:none !important }
 }
 
 .moldura{font-size:11.5px;color:var(--apagado);margin:6px 2px 10px}
@@ -901,17 +919,6 @@ body.com-fundo .folha .conta{
   font-size:12.5px; color:var(--apagado); margin-top:11px; min-height:18px;
 }
 
-/* O vídeo de fundo cobre a tela sem esticar, como uma foto faria. */
-.papel__video{
-  position:absolute; inset:0; width:100%; height:100%;
-  object-fit:cover; pointer-events:none;
-}
-.amostra-arquivo{
-  position:absolute; inset:0; z-index:0; overflow:hidden;
-  background-size:cover; background-position:center;
-}
-.previa__papel--arquivo{ overflow:hidden }
-
 /* Título com o "?" ao lado: a explicação sai do caminho de quem já sabe. */
 .titulo-ajuda{ display:flex; align-items:center; gap:8px; margin:20px 2px 10px }
 .titulo-ajuda:first-child{ margin-top:4px }
@@ -1032,6 +1039,17 @@ body:not(.com-fundo) .painel :is(.cartao,.chave){ background:var(--cartao); box-
    observação embaixo.
    =================================================================== */
 .folha--larga{width:min(1040px,100%);max-height:92vh}
+
+/* Lançar e editar no computador: duas colunas lado a lado. Em tela
+   menor as colunas viram blocos comuns, um embaixo do outro. */
+@media (min-width:1100px){
+  .folha--dupla{width:min(920px, calc(100% - var(--lateral) - 48px));max-height:92vh;padding:24px 32px 26px}
+  .form-colunas{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:0 36px;align-items:start}
+  .form-colunas > div > .secao-form__nome:first-child{margin-top:4px}
+  .folha--dupla > .form-colunas{margin-top:12px}
+  .form-acoes{display:flex;align-items:center;gap:12px;margin-top:10px}
+  .form-acoes > *{flex:1;width:auto!important;margin-top:0!important}
+}
 .pl-topo{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:8px}
 .pl-teclas{font-size:12px;color:var(--apagado);margin:4px 0 12px;line-height:1.6}
 .pl-teclas b{color:var(--texto);font-weight:600}
@@ -1039,6 +1057,10 @@ body:not(.com-fundo) .painel :is(.cartao,.chave){ background:var(--cartao); box-
 .pl-linha,.pl-cabeca{display:grid;gap:6px;align-items:center;
   grid-template-columns:76px minmax(0,1.6fr) 96px minmax(0,1.3fr) minmax(0,1.1fr) minmax(0,1.3fr) 26px;
   grid-template-areas:"data nome valor forma categoria obs x"}
+@media (min-width:700px){
+  .pl-linha--receita{grid-template-columns:76px minmax(0,1.8fr) 96px minmax(0,1.2fr) minmax(0,1.6fr) 26px;
+    grid-template-areas:"data nome valor categoria obs x"}
+}
 .pl-cabeca{font-size:10.5px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;
   color:var(--apagado);padding:0 2px 6px}
 .pl-linha{padding:3px 0}
@@ -1074,6 +1096,7 @@ select.pl-campo{appearance:none;-webkit-appearance:none;cursor:pointer;padding-r
     grid-template-areas:"data nome valor x" "forma forma categoria categoria" "obs obs obs obs";
     padding:8px;margin-bottom:8px;border-radius:14px;background:color-mix(in srgb,var(--cartao-alto) 45%,transparent)}
   .pl-campo{background:var(--cartao)}
+  .pl-linha.pl-linha--receita{grid-template-areas:"data nome valor x" "categoria categoria categoria categoria" "obs obs obs obs"}
 }
 
 /* ===================================================================
@@ -1136,9 +1159,6 @@ select.pl-campo{appearance:none;-webkit-appearance:none;cursor:pointer;padding-r
   body.com-fundo .cartao:hover, body.com-fundo .atalho:hover,
   body.com-fundo .painel .cartao:hover{
     background:color-mix(in srgb, var(--menta) 9%, var(--cartao)) }
-  /* Com foto ou vídeo o cartão é vidro: subir obrigaria o navegador a
-     refazer o borrado a cada quadro, e é isso que pisca. Fica parado. */
-  body.fundo-arquivo .cartao:hover, body.fundo-arquivo .atalho:hover{ transform:none }
   /* O cartão sobe 3px e deixaria um vão embaixo do mouse; esta faixa
      invisível tapa o vão, e o hover não pisca na beirada. */
   .cartao{ position:relative }
@@ -1163,19 +1183,20 @@ select.pl-campo{appearance:none;-webkit-appearance:none;cursor:pointer;padding-r
 .selo--clicavel{ transition:filter 160ms, transform 220ms var(--mola) }
 .selo--clicavel:active{ transform:scale(.88) }
 
-/* Brilho amarelo no canto, só no fundo liso (com foto, a foto manda). */
-body:not(.com-fundo)::before{
+/* O fundo Degradê: brilho da cor nos cantos. No Liso ele não existe. */
+body:not(.com-fundo,.fundo-liso)::before{
   content:''; position:fixed; z-index:1; pointer-events:none;
   top:-28vh; right:-14vw; width:70vw; height:70vh; border-radius:50%;
   background:radial-gradient(closest-side, color-mix(in srgb, var(--menta) 20%, transparent), transparent);
-  animation:respirar 9s ease-in-out infinite alternate;
+  will-change:transform; animation:respirar 13s ease-in-out infinite alternate;
 }
-body:not(.com-fundo)::after{
+body:not(.com-fundo,.fundo-liso)::after{
   content:''; position:fixed; z-index:1; pointer-events:none;
   bottom:-30vh; left:-18vw; width:60vw; height:60vh; border-radius:50%;
   background:radial-gradient(closest-side, color-mix(in srgb, var(--menta) 10%, transparent), transparent);
+  will-change:transform; animation:respirar 17s ease-in-out infinite alternate-reverse;
 }
-@keyframes respirar{ from{transform:scale(1) translate(0,0)} to{transform:scale(1.08) translate(-2vw,2vh)} }
+@keyframes respirar{ from{transform:translate(4vw,-3vh) scale(.95)} to{transform:translate(-10vw,9vh) scale(1.2)} }
 
 /* Janela aberta: o fundo desfoca um pouco, a atenção vai para ela. */
 .cortina{ backdrop-filter:blur(3px); -webkit-backdrop-filter:blur(3px) }

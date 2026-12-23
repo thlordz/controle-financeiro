@@ -1,5 +1,5 @@
 // =========================================================
-// Google Drive: onde moram os arquivos (comprovantes e fundo).
+// Google Drive: onde moram os arquivos (comprovantes).
 //
 // Cada pessoa conecta o Drive DELA. O app pede só a permissão
 // "drive.file": enxerga apenas o que ele mesmo criou, nunca o resto
@@ -159,15 +159,15 @@ async function criarPasta(nome, pai) {
 }
 
 /**
- * Garante "Meus Gastos/Comprovantes" e "Meus Gastos/Fundo". Usa os
+ * Garante "Meus Gastos/Comprovantes". Usa os
  * ids que já conhecemos (vêm da conta, então servem em qualquer
  * aparelho com a mesma conta Google) e só procura/cria o que faltar.
  */
 export async function garantirPastas(conhecidas = {}) {
   const p = { ...conhecidas };
   if (!(await existe(p.pasta))) p.pasta = (await acharPasta('Meus Gastos')) || (await criarPasta('Meus Gastos'));
-  for (const [chave, nome] of [['comprovantes', 'Comprovantes'], ['fundo', 'Fundo']]) {
-    if (!(await existe(p[chave]))) p[chave] = (await acharPasta(nome, p.pasta)) || (await criarPasta(nome, p.pasta));
+  if (!(await existe(p.comprovantes))) {
+    p.comprovantes = (await acharPasta('Comprovantes', p.pasta)) || (await criarPasta('Comprovantes', p.pasta));
   }
   return p;
 }
@@ -189,12 +189,6 @@ export async function enviarArquivo(arquivo, pastaId, nome) {
   if (!r.ok) throw new Error('O envio para o Drive falhou no meio. Tenta de novo');
   const f = await r.json();
   return { id: f.id, nome: f.name, tipo: f.mimeType || tipo, tamanho: Number(f.size) || arquivo.size || 0 };
-}
-
-/** Baixa o conteúdo de um arquivo do app como Blob. */
-export async function baixarArquivo(id) {
-  const r = await chamar(`${API}/files/${id}?alt=media`);
-  return r.blob();
 }
 
 /** Manda para a lixeira do Drive (dá para recuperar por lá). */

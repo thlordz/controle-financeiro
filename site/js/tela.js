@@ -38,9 +38,9 @@ import {
   sincronizarAgora, testarConexao, estadoDaSincronia, quandoSincroniaMudar,
   contarTempo, trazerTudoDoBanco, mandarNoBanco,
 } from './sincroniaApp.js';
-import { guardarMidia, lerMidia, apagarMidia, emTamanho, lerArquivoDaMidia } from './midia.js';
+import { apagarMidia, emTamanho } from './midia.js';
 import { temAcesso, pedirAcesso, prepararDrive, soltarAcesso, quemEsta, garantirPastas,
-  enviarArquivo, baixarArquivo, jogarNaLixeira, linkDoDrive } from './drive.js';
+  enviarArquivo, jogarNaLixeira, linkDoDrive } from './drive.js';
 import { temVersaoNova, versaoLaFora } from './atualizacao.js';
 import { salvarArquivo } from './arquivos.js';
 import { MODOS, movimentos, extratoCsv, relatorioTexto, nomeDoArquivo } from './exportar.js';
@@ -256,6 +256,7 @@ function icone(nome, tamanho = 21) {
     atualizar:'<path d="M21 12a9 9 0 1 1-2.6-6.4"/><path d="M21 3v6h-6"/>',
     filme:'<rect x="2.5" y="5" width="19" height="14" rx="2"/><path d="M7 5v14M17 5v14M2.5 12h19M2.5 8.5h4.5M2.5 15.5h4.5M17 8.5h4.5M17 15.5h4.5"/>',
     fogo:'<path d="M12 22c4 0 6.5-2.6 6.5-6 0-4.5-4.5-6-4-11-2.5 1.5-4 4-4 6.5 0 1.5-1 2-1.5 1.5-1-1-1-2.5-1-2.5S5.5 12 5.5 16c0 3.4 2.5 6 6.5 6Z"/>',
+    codigo:'<path d="m8 7-5 5 5 5"/><path d="m16 7 5 5-5 5"/><path d="m13.5 5-3 14"/>',
     sol:'<circle cx="12" cy="12" r="4.2"/><path d="M12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.2 5.2l1.4 1.4M17.4 17.4l1.4 1.4M18.8 5.2l-1.4 1.4M6.6 17.4l-1.4 1.4"/>',
     lua:'<path d="M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5Z"/>',
     sistema:'<rect x="3" y="4" width="18" height="13" rx="2"/><path d="M8 21h8M12 17v4"/>',
@@ -531,7 +532,6 @@ function desenhar() {
   // telas sem lista, como o Início.
   const semBotao = ['inicio','ajustes','ajuda'].includes(estado.tela);
   $('fab').classList.toggle('flutuante--some', semBotao);
-  preencherAmostrasDeArquivo();
   $('fab').lastChild.textContent = ' ' + (NOME_DO_NOVO[estado.tela] || 'Adicionar');
 }
 
@@ -1671,6 +1671,8 @@ function limparFiltro() { estado.filtro = 'todos'; estado.formasFora.clear(); re
    redesenhar destrói o campo em foco. Só o que mudou é tocado.
    =================================================================== */
 const COLUNAS = ['data', 'nome', 'valor', 'forma', 'categoria', 'obs'];
+/** Receita não tem forma de pagamento. */
+const colunasDosVarios = () => (varios.tipo === 'despesas' ? COLUNAS : COLUNAS.filter((c) => c !== 'forma'));
 const CHAVE_RASCUNHO = 'cf:rascunhoVarios';
 const varios = { tipo: 'despesas', linhas: [], mostrarErros: false };
 
@@ -1745,7 +1747,7 @@ function avisoDaLinha(l) {
 
 function celulaDosVarios(l, i, c) {
   const comum = `data-l="${i}" data-c="${c}" onkeydown="teclaNaPlanilha(event)"`;
-  const ehOpcao = c === 'categoria' || (c === 'forma' && varios.tipo === 'despesas');
+  const ehOpcao = c === 'categoria' || c === 'forma';
   let campo;
   if (ehOpcao) {
     campo = `<select class="pl-campo" ${comum} onchange="mudouNaPlanilha(${i}, '${c}', this.value, true)">
@@ -1754,7 +1756,7 @@ function celulaDosVarios(l, i, c) {
     </select>`;
   } else {
     const modo = c === 'valor' || c === 'data' ? 'decimal' : 'text';
-    const dica = { data: 'dd/mm', nome: 'O que foi', valor: '0,00', forma: 'De quem', obs: 'Observação' }[c] || '';
+    const dica = { data: 'dd/mm', nome: 'O que foi', valor: '0,00', obs: 'Observação' }[c] || '';
     campo = `<input class="pl-campo" ${comum} value="${escapar(l[c])}" inputmode="${modo}"
       placeholder="${dica}" autocomplete="off" spellcheck="false"
       oninput="${c === 'valor' ? 'mascararCampo(this); ' : ''}mudouNaPlanilha(${i}, '${c}', this.value)"
@@ -1767,8 +1769,8 @@ function celulaDosVarios(l, i, c) {
 function linhaDosVarios(l, i) {
   const p = problemasDaLinha(l, baseDoMes());
   const ruim = varios.mostrarErros && !p.vazia && p.faltando.length;
-  return `<div class="pl-linha ${ruim ? 'pl-linha--ruim' : ''}" id="pl-linha-${i}">
-    ${COLUNAS.map((c) => celulaDosVarios(l, i, c)).join('')}
+  return `<div class="pl-linha ${varios.tipo === 'despesas' ? '' : 'pl-linha--receita'} ${ruim ? 'pl-linha--ruim' : ''}" id="pl-linha-${i}">
+    ${colunasDosVarios().map((c) => celulaDosVarios(l, i, c)).join('')}
     <button class="pl-x" tabindex="-1" title="Apagar a linha (Ctrl+Backspace)"
       onclick="apagarLinhaDaPlanilha(${i})">✕</button>
   </div>`;
@@ -1797,9 +1799,9 @@ function desenharVarios(foco) {
       <b>Enter</b> próximo · <b>Shift+Enter</b> volta · <b>↑↓</b> troca a opção ou a linha ·
       <b>Ctrl+Enter</b> salva tudo · <b>Esc</b> fecha sem perder nada
     </p>
-    <div class="pl-cabeca computador-so">
+    <div class="pl-cabeca ${despesas ? '' : 'pl-linha--receita'} computador-so">
       <span>Data</span><span>Nome</span><span>Valor</span>
-      <span>${despesas ? 'Forma' : 'Origem'}</span><span>Categoria</span><span>Observação</span><span></span>
+      ${despesas ? '<span>Forma</span>' : ''}<span>Categoria</span><span>Observação</span><span></span>
     </div>
     <div id="pl-linhas">${varios.linhas.map(linhaDosVarios).join('')}</div>
     <div class="pl-rodape">
@@ -1876,17 +1878,18 @@ function saiuDoCampo(i, c) {
 }
 
 function andarNaPlanilha(i, c, passo) {
-  let k = COLUNAS.indexOf(c) + passo;
+  const colunas = colunasDosVarios();
+  let k = colunas.indexOf(c) + passo;
   let l = i;
-  if (k >= COLUNAS.length) { l = i + 1; k = COLUNAS.indexOf('nome'); }
-  if (k < 0) { l = i - 1; k = COLUNAS.length - 1; }
+  if (k >= colunas.length) { l = i + 1; k = colunas.indexOf('nome'); }
+  if (k < 0) { l = i - 1; k = colunas.length - 1; }
   if (l < 0) return;
   if (l >= varios.linhas.length) {
     if (vazia(varios.linhas[i])) return;              // da linha em branco não se cria outra
     garantirLinhaVazia();
     $('pl-linhas')?.insertAdjacentHTML('beforeend', linhaDosVarios(varios.linhas[l], l));
   }
-  focarNaPlanilha(l, COLUNAS[k]);
+  focarNaPlanilha(l, colunas[k]);
 }
 
 function teclaNaPlanilha(e) {
@@ -3484,6 +3487,14 @@ function telaAjustes() {
         </span>
         <span class="cartao__acao">${icone('seta',15)}</span>
       </button>
+      <a class="cartao" style="text-decoration:none;color:inherit" href="https://github.com/thlordz/controle-financeiro/tree/main/site" target="_blank" rel="noopener">
+        <span class="pastilha pastilha--menta">${icone('codigo')}</span>
+        <span class="cartao__meio">
+          <div class="chave__nome">Ver o código no GitHub</div>
+          <div class="chave__sub">O código do app é aberto: qualquer um pode conferir o que ele faz</div>
+        </span>
+        <span class="cartao__acao">${icone('seta',15)}</span>
+      </a>
       ${Object.entries(SECOES_AJUSTES).map(([chave, s]) => `
         <button class="cartao" onclick="irNoAjuste('${chave}')">
           <span class="pastilha pastilha--${s.cor}">${icone(s.icone)}</span>
@@ -4082,83 +4093,85 @@ function porDataNoCampo(campo, iso) {
   atualizarResumoNovo();
 }
 
-function formulario(x, recebe, pre, semValor) {
+/**
+ * O formulário de EDITAR. Tem a mesma cara e a mesma ordem do de
+ * lançar (`formularioNovo`), para a pessoa achar cada coisa no mesmo
+ * lugar. Só que o "Mais detalhes" já vem aberto: quem edita costuma vir
+ * trocar justo a data ou a situação.
+ */
+function formulario(x, recebe, pre) {
   const st = recebe ? LISTAS.statusReceita : LISTAS.statusDespesa;
+  const todoMes = !x.parouEm && texto(x.fixa) === 'sim';
+  const aporte = !recebe && texto(x.categoria) === 'investimentos' && !Array.isArray(x.repoe)
+    && String(x.data || '') >= REPOR_AUTOMATICO_DESDE && praRepor(D).itens.length;
+  const retirada = recebe && texto(x.categoria) === 'investimento';
   return `
-    <div class="secao-form__nome">Lançamento</div>
-    ${semValor ? `<div class="campo">
+    <div class="valorao">
+      <span class="valorao__moeda">R$</span>
+      <input class="valorao__numero dinheiro" id="${pre}-valor" inputmode="numeric" placeholder="0,00"
+             value="${(Number(x.valor)||0).toFixed(2).replace('.',',')}" autocomplete="off" aria-label="Quanto?">
+    </div>
+    <div class="form-colunas"><div>
+    <div class="campo">
+      <div class="campo__nome">O que foi?</div>
+      <input id="${pre}-desc" value="${escapar(x.descricao)}" placeholder="Mercado, salário, uber…" autocomplete="off">
+    </div>
+    ${recebe ? '' : `<div class="campo">
+      <div class="campo__nome">Pagou como?</div>
+      ${seletor(pre+'-forma', LISTAS.formaPgto, x.formaPgto, '')}
+    </div>
+    </div><div>`}
+    <div class="campo">
+      <div class="campo__nome">É do tipo…</div>
+      ${categoriasRapidas(pre+'-cat', recebe, x.categoria)}
+    </div>
+    ${recebe ? '</div><div>' : ''}
+    <div class="campo">
+      <div class="campo__nome">Repete?</div>
+      <div class="escolhas escolhas--repete" id="${pre}-fixa">
+        <button type="button" class="${todoMes ? '' : 'ativo'}" onclick="escolher(this)">Só dessa vez</button>
+        <button type="button" class="${todoMes ? 'ativo' : ''}" onclick="escolher(this)">Todo mês</button>
+      </div>
+    </div>
+    </div></div>
+
+    <details class="mais-detalhes" open>
+      <summary><span class="mais-detalhes__nome">Mais detalhes</span></summary>
+      <div class="form-colunas"><div>
+      <div class="campo">
         <div class="campo__nome">Quando foi?</div>
         <input id="${pre}-data" type="date" value="${x.data||''}">
         ${fichasDeData(pre+'-data', x.data||'')}
-      </div>` : `<div class="meia">
-      <div class="campo">
-        <div class="campo__nome">Quando foi?</div>
-        <input id="${pre}-data" type="date" value="${x.data||''}">
       </div>
       <div class="campo">
-        <div class="campo__nome">Quanto?</div>
-        <input id="${pre}-valor" class="dinheiro" inputmode="decimal"
-               value="${(Number(x.valor)||0).toFixed(2).replace('.',',')}">
+        <div class="campo__nome">Como está?</div>
+        ${fichasDeStatus(pre+'-situacao', st, x.status, recebe ? 'Recebido' : 'Pago')}
       </div>
-    </div>
-    <div class="campo">${fichasDeData(pre+'-data', x.data||'')}</div>`}
-    <div class="campo">
-      <div class="campo__nome">O que foi?</div>
-      <input id="${pre}-desc" value="${escapar(x.descricao)}" placeholder="Mercado, salário, uber…">
-    </div>
-    <div class="campo">
-      <div class="campo__nome">Como está?</div>
-      ${fichasDeStatus(pre+'-situacao', st, x.status, recebe ? 'Recebido' : 'Pago')}
-    </div>
-
-    <div class="secao-form__nome">Classificação</div>
-    <div class="campo">
-      <div class="campo__nome">É do tipo…</div>
-      ${seletor(pre+'-cat', recebe ? LISTAS.categoriaReceita : LISTAS.categoriaDespesa, x.categoria, 'Nenhuma')}
-    </div>
-    <div class="campo">
-      <div class="campo__nome">${recebe ? 'Veio de quem?' : 'Pagou como?'}</div>
-      ${recebe
-        ? `<input id="${pre}-origem" value="${escapar(x.origem)}" placeholder="Nome de quem te pagou">`
-        : seletor(pre+'-forma', LISTAS.formaPgto, x.formaPgto, 'Nenhuma')}
-    </div>
-
-    <div class="secao-form__nome">Repetição</div>
-    <div class="campo">
-      <div class="campo__nome">Isso se repete todo mês?</div>
-      ${simNao(pre+'-fixa', x.parouEm ? 'Não' : x.fixa)}
-    </div>
-    <div class="campo">
-      <div class="campo__nome campo__nome--ajuda">Deixar fora do saldo?
-        <button type="button" class="ajudinha" onclick="explicarForaDoSaldo()" aria-label="O que é fora do saldo?">?</button></div>
-      ${campoForaDaConta(pre+'-fora', x)}
-    </div>
-
-    ${!recebe && pre === 'fol' && texto(x.categoria) === 'investimentos' && !Array.isArray(x.repoe)
-      && String(x.data || '') >= REPOR_AUTOMATICO_DESDE && praRepor(D).itens.length ? `
-    <div class="secao-form__nome">Cofrinho</div>
-    <div class="campo">
-      <div class="campo__nome">Isso repõe o cofrinho?</div>
-      ${simNao(pre+'-repor', texto(x.repor) === 'não' ? 'Não' : 'Sim')}
-      <p class="explica explica--fraco" style="margin:8px 0 0">Se sim, desconta do que você tirou e falta repor.</p>
-    </div>` : ''}
-
-    ${recebe && pre === 'fol' && texto(x.categoria) === 'investimento' ? `
-    <div class="secao-form__nome">Cofrinho</div>
-    <div class="campo">
-      <div class="campo__nome">Vai repor esse dinheiro?</div>
-      ${simNao(pre+'-repor', x.repor)}
-    </div>` : ''}
-
-    ${pre === 'fol' && x.id && achar(x.id) ? `
-    <div class="secao-form__nome">Comprovante</div>
-    <div class="campo" id="fol-anexo">${blocoDoAnexo(x)}</div>` : ''}
-
-    <div class="secao-form__nome">Anotação</div>
-    <div class="campo">
-      <div class="campo__nome">Quer anotar mais alguma coisa?</div>
-      <textarea id="${pre}-obs" placeholder="Fica só pra você">${escapar(x.observacao)}</textarea>
-    </div>`;
+      ${aporte ? `<div class="campo">
+        <div class="campo__nome">Isso repõe o cofrinho?</div>
+        ${simNao(pre+'-repor', texto(x.repor) === 'não' ? 'Não' : 'Sim')}
+        <p class="explica explica--fraco" style="margin:8px 0 0">Se sim, desconta do que você tirou e falta repor.</p>
+      </div>` : ''}
+      ${retirada ? `<div class="campo">
+        <div class="campo__nome">Vai repor esse dinheiro?</div>
+        ${simNao(pre+'-repor', x.repor)}
+      </div>` : ''}
+      </div><div>
+      <div class="campo">
+        <div class="campo__nome campo__nome--ajuda">Deixar fora do saldo?
+          <button type="button" class="ajudinha" onclick="explicarForaDoSaldo()" aria-label="O que é fora do saldo?">?</button></div>
+        ${campoForaDaConta(pre+'-fora', x)}
+      </div>
+      <div class="campo">
+        <div class="campo__nome">Quer anotar mais alguma coisa?</div>
+        <textarea id="${pre}-obs" placeholder="Fica só pra você">${escapar(x.observacao)}</textarea>
+      </div>
+      ${x.id && achar(x.id) ? `<div class="campo">
+        <div class="campo__nome">Comprovante</div>
+        <div id="fol-anexo">${blocoDoAnexo(x)}</div>
+      </div>` : ''}
+      </div></div>
+    </details>`;
 }
 
 /**
@@ -4175,6 +4188,7 @@ function formulario(x, recebe, pre, semValor) {
 function formularioNovo(x, recebe) {
   const st = recebe ? LISTAS.statusReceita : LISTAS.statusDespesa;
   return `
+    <div class="form-colunas"><div>
     <div class="campo">
       <div class="campo__nome">O que foi?</div>
       <input id="novo-desc" value="" placeholder="Mercado, salário, uber…"
@@ -4186,10 +4200,12 @@ function formularioNovo(x, recebe) {
       <div class="campo__nome">Pagou como?</div>
       ${seletor('novo-forma', LISTAS.formaPgto, x.formaPgto, '')}
     </div>`}
+    ${recebe ? '' : '</div><div>'}
     <div class="campo">
       <div class="campo__nome">É do tipo…</div>
       ${categoriasRapidas('novo-cat', recebe)}
     </div>
+    ${recebe ? '</div><div>' : ''}
     <div class="campo">
       <div class="campo__nome">Repete?</div>
       <div class="escolhas escolhas--repete" id="novo-repete">
@@ -4215,12 +4231,14 @@ function formularioNovo(x, recebe) {
         <p class="parcelas-novo__conta" id="novo-conta"></p>
       </div>
     </div>
+    </div></div>
 
     <details class="mais-detalhes" ${formularioDetalhado() ? 'open' : ''}>
       <summary>
         <span class="mais-detalhes__nome">Mais detalhes</span>
         <span class="mais-detalhes__resumo" id="novo-resumo"></span>
       </summary>
+      <div class="form-colunas"><div>
       <div class="campo">
         <div class="campo__nome">Quando foi?</div>
         <input id="novo-data" type="date" value="${x.data||''}" oninput="atualizarResumoNovo()">
@@ -4230,10 +4248,7 @@ function formularioNovo(x, recebe) {
         <div class="campo__nome">Como está?</div>
         ${fichasDeStatus('novo-situacao', st, '', recebe ? 'Recebido' : 'Pago').replace('class="escolhas"', 'class="escolhas" data-auto="sim"')}
       </div>
-      ${recebe ? `<div class="campo">
-        <div class="campo__nome">Veio de quem?</div>
-        <input id="novo-origem" value="" placeholder="Nome de quem te pagou">
-      </div>` : ''}
+      </div><div>
     <div class="campo">
       <div class="campo__nome campo__nome--ajuda">Deixar fora do saldo?
         <button type="button" class="ajudinha" onclick="explicarForaDoSaldo()" aria-label="O que é fora do saldo?">?</button></div>
@@ -4243,6 +4258,7 @@ function formularioNovo(x, recebe) {
         <div class="campo__nome">Quer anotar mais alguma coisa?</div>
         <textarea id="novo-obs" placeholder="Fica só pra você"></textarea>
       </div>
+      </div></div>
     </details>`;
 }
 
@@ -4286,7 +4302,7 @@ function atualizarResumoNovo() {
  * quem está começando); o resto abre no "Ver todas".
  */
 const CATEGORIAS_COMUNS = { despesa: ['Alimentação', 'Transporte', 'Lazer', 'Moradia', 'Saúde'], receita: [] };
-function categoriasRapidas(id, recebe) {
+function categoriasRapidas(id, recebe, atual = '') {
   const opcoes = recebe ? LISTAS.categoriaReceita : LISTAS.categoriaDespesa;
   const conta = new Map();
   for (const x of (recebe ? D.receitas : D.despesas) || []) {
@@ -4296,8 +4312,12 @@ function categoriasRapidas(id, recebe) {
   const usadas = [...conta].sort((a, b) => b[1] - a[1]).map(([c]) => c);
   const comuns = recebe ? opcoes : CATEGORIAS_COMUNS.despesa.filter((c) => opcoes.includes(c));
   const primeiras = [...new Set([...usadas, ...comuns, ...opcoes])].slice(0, 5);
-  if (opcoes.length <= 6) return seletor(id, opcoes, '', '');
-  const html = seletor(id, opcoes, '', '');
+  // Editando, a categoria que já está marcada nunca fica escondida.
+  if (atual && !primeiras.some((c) => texto(c) === texto(atual))) {
+    primeiras.push(opcoes.find((c) => texto(c) === texto(atual)) || atual);
+  }
+  if (opcoes.length <= 6) return seletor(id, opcoes, atual, '');
+  const html = seletor(id, opcoes, atual, atual ? 'Nenhuma' : '');
   // As outras ficam escondidas até tocar em "Ver todas".
   return html
     .replace(/<button type="button" class="opcao ([^"]*)"\s+data-valor="([^"]*)"/g, (m, cls, valor) =>
@@ -4353,6 +4373,7 @@ function atualizarParcelasNovo() {
 /** Formulário de devedor. */
 function formularioDevedor(v, pre) {
   return `
+    <div class="form-colunas"><div>
     <div class="secao-form__nome">A dívida</div>
     <div class="campo">
       <div class="campo__nome">Quem te deve?</div>
@@ -4372,7 +4393,7 @@ function formularioDevedor(v, pre) {
       <div class="campo__nome">Por causa de quê?</div>
       ${seletor(pre+'-tipo', LISTAS.tipoDevedor, v.tipo, 'Nenhum')}
     </div>
-
+    </div><div>
     <div class="secao-form__nome">Quitação</div>
     ${blocoDeQuitacao(v, pre)}
     <div class="campo">
@@ -4389,7 +4410,8 @@ function formularioDevedor(v, pre) {
     <div class="campo">
       <div class="campo__nome">Quer anotar mais alguma coisa?</div>
       <textarea id="${pre}-obs">${escapar(v.observacao)}</textarea>
-    </div>`;
+    </div>
+    </div></div>`;
 }
 
 /**
@@ -4447,12 +4469,13 @@ function abrir(id) {
   const x = achar(id);
   const recebe = D.receitas.includes(x);
   mostrarFolha(`
-    <div class="folha__titulo">${x.descricao||'Lançamento'}</div>
+    <div class="folha__titulo">${escapar(x.descricao) || 'Lançamento'}</div>
     ${!recebe && estornado(x) ? `<div class="perigo"><p>
       Esse foi <b>estornado</b>: o dinheiro voltou, então ele não conta em
       nenhuma soma. Fica aqui só pra você lembrar que aconteceu.
     </p></div>` : ''}
     ${formulario(x, recebe, 'fol')}
+    <div class="form-acoes">
     <button class="principal" onclick="salvar('fol')">Pode salvar</button>
     ${recebe ? '' : `<button class="secundario" style="width:100%;margin-top:10px"
         onclick="virarEstorno('${x.id}')">
@@ -4460,6 +4483,7 @@ function abrir(id) {
     <div class="rodape-form">
       <button class="secundario" onclick="fecharFolha()">Deixa pra lá</button>
       <button class="apagar" onclick="excluir('${x.id}')">Apagar</button>
+    </div>
     </div>`);
 }
 
@@ -4504,11 +4528,11 @@ function salvar(pre) {
     descricao: pegar(pre+'-desc'),
     status: pegarEscolha(pre+'-situacao') || x.status,
     categoria: pegar(pre+'-cat'),
-    fixa: pegarEscolha(pre+'-fixa'),
+    fixa: pegarEscolha(pre+'-fixa').trim() === 'Todo mês' ? 'Sim' : 'Não',
     foraDaConta: pegarForaDaConta(pre+'-fora'),
     observacao: pegar(pre+'-obs'),
     ...($(pre+'-repor') ? { repor: texto(pegarEscolha(pre+'-repor')) === 'sim' ? 'Sim' : 'Não' } : {}),
-    ...(recebe ? { origem: pegar(pre+'-origem') } : { formaPgto: pegar(pre+'-forma') }),
+    ...(recebe ? { origem: x.origem ?? '' } : { formaPgto: pegar(pre+'-forma') }),
   };
   const tipo = recebe ? 'receitas' : 'despesas';
   if (perguntarRenomearParcela(tipo, x, novo)) return;
@@ -4656,10 +4680,12 @@ function abrirDevedor(id) {
   mostrarFolha(`
     <div class="folha__titulo">${escapar(v.nome) || 'Devedor'}</div>
     ${formularioDevedor(v, 'dev')}
+    <div class="form-acoes">
     <button class="principal" onclick="salvarDevedor('dev')">Pode salvar</button>
     <div class="rodape-form">
       <button class="secundario" onclick="fecharFolha()">Deixa pra lá</button>
       <button class="apagar" onclick="excluirDevedor('${id}')">Apagar</button>
+    </div>
     </div>`);
 }
 
@@ -4842,9 +4868,11 @@ function desenharNovo() {
       <div class="valorao__dica">vai digitando, eu começo pelos centavos</div>
     </div>
     ${formularioNovo(vazio, recebe)}
+    <div class="form-acoes">
     <button class="principal" onclick="gravarNovo()">Pode salvar</button>
     <div class="rodape-form">
       <button class="secundario" onclick="fecharFolha()">Deixa pra lá</button>
+    </div>
     </div>`);
   $('valor-novo')?.addEventListener('input', atualizarParcelasNovo);
   atualizarResumoNovo();
@@ -4857,7 +4885,7 @@ function desenharNovo() {
  * salário. Então, a partir da segunda letra, o app procura nos
  * lançamentos do mesmo tipo (despesa em despesa, receita em receita) e
  * mostra até três parecidos. Um toque copia o nome, o tipo, como pagou
- * (ou de quem veio) e o valor, se o valor ainda estiver vazio.
+ * e o valor, se o valor ainda estiver vazio.
  *
  * As sugestões são uma fileira de fichas logo abaixo do campo, e não
  * uma lista que desce por cima do formulário: no celular, com o teclado
@@ -4896,7 +4924,7 @@ function sugerirDescricao(pre) {
     .slice(0, 3);
   if (!sugestoesAtuais.length) { esconderSugestoes(pre, true); return; }
   caixa.innerHTML = sugestoesAtuais.map((s, i) => {
-    const detalhe = s.x.categoria || (tipoNovo === 'receita' ? s.x.origem : s.x.formaPgto) || '';
+    const detalhe = s.x.categoria || (tipoNovo === 'receita' ? '' : s.x.formaPgto) || '';
     return `<button type="button" class="ficha" role="option"
       onpointerdown="event.preventDefault()" onclick="usarSugestao('${pre}', ${i})">
       ${escapar(s.nome)}${detalhe ? `<small>${escapar(detalhe)}</small>` : ''}</button>`;
@@ -4924,8 +4952,7 @@ function usarSugestao(pre, i) {
   const x = s.x;
   $(pre + '-desc').value = s.nome;
   marcarNoSeletor(pre + '-cat', x.categoria);
-  if (tipoNovo === 'receita') { const o = $(pre + '-origem'); if (o && !o.value) o.value = x.origem || ''; }
-  else marcarNoSeletor(pre + '-forma', x.formaPgto);
+  if (tipoNovo !== 'receita') marcarNoSeletor(pre + '-forma', x.formaPgto);
   const valor = $('valor-novo');
   if (valor && !pegarValor('valor-novo') && Number(x.valor)) {
     valor.value = Number(x.valor).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
@@ -4949,7 +4976,7 @@ function gravarNovo() {
     observacao: pegar('novo-obs'),
   };
   let movido = false;
-  if (recebe) { item.origem = pegar('novo-origem'); D.receitas.push(item); }
+  if (recebe) { item.origem = ''; D.receitas.push(item); }
   else {
     item.formaPgto = pegar('novo-forma');
     movido = aplicarFechamento(item, diaDoFechamento());
@@ -4994,7 +5021,7 @@ function gravarNovoParcelado(recebe) {
       fixa: 'Não',
       foraDaConta: pegarForaDaConta('novo-fora'),
       observacao: obs,
-      ...(recebe ? { origem: pegar('novo-origem') } : { formaPgto: pegar('novo-forma') }),
+      ...(recebe ? { origem: '' } : { formaPgto: pegar('novo-forma') }),
     };
     lista.push(item);
     criadas.push(item);
@@ -5015,8 +5042,10 @@ function abrirNovoDevedor() {
   mostrarFolha(`
     <div class="folha__titulo">Quem ficou te devendo?</div>
     ${formularioDevedor(vazio, 'novodev')}
+    <div class="form-acoes">
     <button class="principal" onclick="gravarNovoDevedor()">Pode salvar</button>
-    <div class="rodape-form"><button class="secundario" onclick="fecharFolha()">Deixa pra lá</button></div>`);
+    <div class="rodape-form"><button class="secundario" onclick="fecharFolha()">Deixa pra lá</button></div>
+    </div>`);
 }
 
 function gravarNovoDevedor() {
@@ -5298,10 +5327,12 @@ function abrirInvestimento(id) {
         muda lá também.
       </p>
       ${formulario(x, !naDespesa, 'fol')}
+      <div class="form-acoes">
       <button class="principal" onclick="salvar('fol')">Pode salvar</button>
       <div class="rodape-form">
         <button class="secundario" onclick="fecharFolha()">Deixa pra lá</button>
         <button class="apagar" onclick="excluir('${idReal}')">Apagar</button>
+      </div>
       </div>`);
     estado.escolhido = idReal;
     return;
@@ -6029,7 +6060,7 @@ function mostrarConta(modo = 'entrar', { email = '', deAjustes = false } = {}) {
     <div class="entrada__marca">$</div>
     ${telas[modo] || telas.entrar}
     <p class="entrada__conversa conta__miudo conta__privacidade">
-      Só você vê o que lança. <a href="privacidade.html" target="_blank" rel="noopener">Como cuidamos dos seus dados</a>
+      Outras pessoas não veem o que você lança. <a href="privacidade.html" target="_blank" rel="noopener">Como cuidamos dos seus dados</a>
     </p>
   </div>`;
   const primeiro = e.querySelector(modo === 'novaSenha' || emailGuardado ? '#conta-senha, #conta-email' : '#conta-email, #conta-nome');
@@ -6610,12 +6641,7 @@ function mudarNome(novo) {
 
 
 /* ===================================================================
-   Personalização: cor, fundo, desfoque e transparência.
-
-   O ponto delicado é que a pessoa pode botar qualquer foto de fundo,
-   e aí não dá para adivinhar se o texto tem que ser claro ou escuro.
-   Por isso a escolha do tema continua na mão dela, e existe um véu
-   entre a foto e o conteúdo que ela regula.
+   Personalização: cor e fundo.
    =================================================================== */
 const CORES = {
   amarelo: { nome: 'Amarelo',  claro:'#F5C518', sobreClaro:'#161200', fundoClaro:'#FBEFBF', frenteClara:'#6B5200', fracaClara:'#FDF6DC',
@@ -6635,59 +6661,45 @@ const CORES = {
 };
 
 const FUNDOS = {
-  nenhum:       { nome: 'Liso',          tipo:'nenhum' },
+  liso:         { nome: 'Liso',          tipo:'nenhum' },
+  suave:        { nome: 'Degradê',       tipo:'nenhum' },
   quadriculado: { nome: 'Quadriculado',  tipo:'padrao' },
   pontilhado:   { nome: 'Pontilhado',    tipo:'padrao' },
-  degrade:      { nome: 'Degradê',       tipo:'padrao' },
   ondas:        { nome: 'Ondas',         tipo:'padrao' },
   bolhas:       { nome: 'Bolhas subindo', tipo:'animado' },
   aurora:       { nome: 'Aurora',        tipo:'animado' },
-  foto:         { nome: 'Sua foto',      tipo:'arquivo' },
-  gif:          { nome: 'Seu GIF',       tipo:'arquivo' },
-  video:        { nome: 'Seu vídeo',     tipo:'arquivo' },
 };
 
-/* Os três últimos são a mesma coisa por dentro: um arquivo que a
-   pessoa escolheu. O que muda é o que o app aceita e como desenha. */
-const ACEITA = { foto: 'image/*', gif: 'image/gif', video: 'video/*' };
-const TEM_ARQUIVO = ['foto', 'gif', 'video'];
+const FUNDO_PADRAO = 'quadriculado';
 
 const visual = {
   cor: 'amarelo',
-  fundo: 'nenhum',
-  desfoque: 8,
-  opacidade: 86,
-  brilho: 100,   // vale para foto, gif e vídeo
-  foto: '',
-  midia: null,   // { tipo, nome, tamanho } do arquivo guardado
+  fundo: FUNDO_PADRAO,
 };
 
+/* O que não existe mais vira o padrão: 'nenhum' (o fundo de fábrica até a
+   7.16), o degradê forte, foto, GIF e vídeo. */
+const fundoDeHoje = (f) => (FUNDOS[f] ? f : FUNDO_PADRAO);
+/* Liso e degradê não têm desenho: os cartões ficam como sempre. */
+const temDesenho = () => !['suave', 'liso'].includes(visual.fundo);
+
 function lerVisual() {
-  Object.assign(visual, lerGuardado('cf:visual', {}));
+  const { cor, fundo } = lerGuardado('cf:visual', {}) || {};
+  visual.cor = CORES[cor] ? cor : visual.cor;
+  visual.fundo = fundoDeHoje(fundo);
 }
 function guardarVisual() { guardar('cf:visual', visual); }
 
 /* ---------- a aparência vai com a conta ----------
-   Cor, tema, fonte, fundo e os ajustes dele ficam em D.config.aparencia,
-   que sincroniza como o resto da config. O ARQUIVO do fundo (foto, GIF,
-   vídeo) é grande demais pra conta: esse vai pelo Google Drive. */
-const PADRAO_VISUAL = { cor: 'amarelo', fundo: 'nenhum', desfoque: 8, opacidade: 86, brilho: 100 };
-
-/* Foto, GIF e vídeo são de cada aparelho (7.16): a conta só leva os
-   fundos desenhados pelo app. Com um arquivo aqui, a conta guarda o
-   último fundo desenhado que valia, e ninguém sobrescreve o arquivo. */
-function fundoPraConta() {
-  if (!TEM_ARQUIVO.includes(visual.fundo)) return visual.fundo;
-  const daConta = D?.config?.aparencia?.fundo;
-  return daConta && !TEM_ARQUIVO.includes(daConta) ? daConta : 'nenhum';
-}
+   Cor, tema, fonte e fundo ficam em D.config.aparencia, que sincroniza
+   como o resto da config. */
+const PADRAO_VISUAL = { cor: 'amarelo', fundo: FUNDO_PADRAO };
 
 function aparenciaDaqui() {
-  return { cor: visual.cor, fundo: fundoPraConta(), desfoque: visual.desfoque,
-    opacidade: visual.opacidade, brilho: visual.brilho,
+  return { cor: visual.cor, fundo: visual.fundo,
     tema: temaEscolhido(), fonte: fonteEscolhida() };
 }
-const mesmaAparencia = (a, b) => ['cor', 'fundo', 'desfoque', 'opacidade', 'brilho', 'tema', 'fonte']
+const mesmaAparencia = (a, b) => ['cor', 'fundo', 'tema', 'fonte']
   .every((k) => a?.[k] === b?.[k]);
 
 /** Chamar só quando a PESSOA muda algo, nunca ao aplicar o que veio da conta. */
@@ -6703,7 +6715,8 @@ function levarAparenciaPraConta() {
 
 /** O que veio da conta passa a valer aqui. Devolve se mudou algo. */
 function aplicarAparenciaDaConta() {
-  const a = D?.config?.aparencia;
+  const daConta = D?.config?.aparencia;
+  const a = daConta && { ...daConta, fundo: fundoDeHoje(daConta.fundo) };
   if (!a) {
     // Conta ainda sem aparência: a deste aparelho vira a da conta
     // (só depois da primeira sincronia, pra não passar na frente de outro).
@@ -6715,12 +6728,7 @@ function aplicarAparenciaDaConta() {
   }
   if (mesmaAparencia(a, aparenciaDaqui())) return false;
   if (CORES[a.cor]) visual.cor = a.cor;
-  for (const k of ['desfoque', 'opacidade', 'brilho']) if (Number.isFinite(a[k])) visual[k] = a[k];
-  // Fundo desenhado vem da conta, a não ser que este aparelho tenha o
-  // seu próprio arquivo: esse fica.
-  if (FUNDOS[a.fundo] && !TEM_ARQUIVO.includes(a.fundo) && !TEM_ARQUIVO.includes(visual.fundo)) {
-    visual.fundo = a.fundo;
-  }
+  visual.fundo = a.fundo;
   if (TEMAS[a.tema]) aplicarTema(a.tema);
   if (FONTES[a.fonte]) aplicarFonte(a.fonte);
   guardarVisual();
@@ -6730,8 +6738,9 @@ function aplicarAparenciaDaConta() {
 
 /** Ao sair da conta: volta tudo ao jeito de fábrica. */
 async function voltarAparenciaPadrao() {
+  // Até a 7.16 dava para pôr foto ou vídeo: se sobrou um arquivo, sai.
   try { await apagarMidia(); } catch { /* paciência */ }
-  Object.assign(visual, PADRAO_VISUAL, { foto: '', midia: null });
+  Object.assign(visual, PADRAO_VISUAL);
   guardarVisual();
   aplicarTema('sistema');
   aplicarFonte('charmosa');
@@ -6751,43 +6760,15 @@ function aplicarCor() {
   r.setProperty('--risco', escuro ? 'rgba(255,255,255,.07)' : 'rgba(0,0,0,.07)');
 }
 
-/** Monta a camada de fundo e regula véu, desfoque e transparência. */
+/** Monta a camada de fundo. */
 function aplicarFundo() {
   const papel = $('papel');
-  const temFundo = visual.fundo !== 'nenhum';
+  const temFundo = temDesenho();
+  document.body.classList.toggle('fundo-liso', visual.fundo === 'liso');
   papel.className = 'papel' + (temFundo ? ' papel--' + visual.fundo : '');
   papel.style.display = temFundo ? '' : 'none';
   papel.innerHTML = '';
-  papel.style.backgroundImage = '';
 
-  if (TEM_ARQUIVO.includes(visual.fundo)) {
-    // O arquivo mora no IndexedDB, então a leitura é assíncrona: o
-    // fundo entra um instante depois do resto, e tudo bem.
-    lerMidia().then((m) => {
-      if (!m || !TEM_ARQUIVO.includes(visual.fundo)) return;
-      if (m.tipo === 'video') {
-        const v = document.createElement('video');
-        v.src = m.url;
-        v.autoplay = true; v.loop = true; v.playsInline = true;
-        v.muted = true;            // vídeo de fundo com som seria um pesadelo
-        v.setAttribute('muted', '');
-        v.className = 'papel__video';
-        if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
-          v.autoplay = false; v.pause();
-        }
-        // Nem todo aparelho decodifica todo vídeo. Um arquivo só de
-        // áudio, ou num formato que o aparelho não abre, carregaria
-        // em silêncio e deixaria a tela preta sem explicação.
-        v.addEventListener('error', () => reclamarDoVideo('Esse vídeo eu não consigo abrir aqui'));
-        v.addEventListener('loadeddata', () => {
-          if (!v.videoWidth) reclamarDoVideo('Esse arquivo não tem imagem, só som');
-        });
-        papel.appendChild(v);
-      } else {
-        papel.style.backgroundImage = `url(${m.url})`;
-      }
-    });
-  }
   if (visual.fundo === 'bolhas') {
     for (let i = 0; i < 14; i++) {
       const b = document.createElement('span');
@@ -6807,99 +6788,16 @@ function aplicarFundo() {
     }
   }
 
-  // Vidro (cartão translúcido e borrado) só com foto, GIF ou vídeo. Nos
-  // fundos desenhados o cartão é sólido e o desenho aparece em volta:
-  // linha fina vista através de vidro borrado ficava suja e falhada,
-  // principalmente no tema claro.
-  const vidro = TEM_ARQUIVO.includes(visual.fundo);
+  // Os cartões são sempre sólidos: linha fina vista através de vidro
+  // borrado ficava suja, principalmente no tema claro.
   document.body.classList.toggle('com-fundo', temFundo);
-  document.body.classList.toggle('fundo-arquivo', vidro);
-  const r = document.documentElement.style;
-  r.setProperty('--desfoque', vidro ? visual.desfoque + 'px' : '0px');
-  r.setProperty('--opacidade', vidro ? visual.opacidade + '%' : '100%');
-  // O modal usa um vidro mais forte e fecha mais a transparência: ele
-  // cobre a tela inteira e é onde a pessoa lê e digita.
-  r.setProperty('--desfoque-modal', vidro ? Math.max(visual.desfoque, 14) + 'px' : '0px');
-  r.setProperty('--opacidade-modal', vidro ? Math.min(100, visual.opacidade + 12) + '%' : '100%');
-  // O véu escurece a foto e nada mais. Antes ele vinha amarrado à
-  // transparência dos cartões, e mexer num mexia no outro sem motivo.
-  $('veu').style.opacity = TEM_ARQUIVO.includes(visual.fundo) ? (100 - visual.brilho) / 100 : 0;
-}
-
-/**
- * Quando o vídeo não serve, voltamos para o fundo liso e dizemos por
- * quê. Deixar a tela preta sem explicação seria pior.
- */
-let jaReclamou = false;
-function reclamarDoVideo(motivo) {
-  if (jaReclamou) return;
-  jaReclamou = true;
-  avisar(motivo);
-  visual.fundo = 'nenhum';
-  guardarVisual();
-  aplicarFundo();
-  setTimeout(() => { jaReclamou = false; }, 3000);
 }
 
 function aplicarVisual() { aplicarCor(); aplicarFundo(); }
 
 function mudarCor(chave) { visual.cor = chave; guardarVisual(); levarAparenciaPraConta(); aplicarVisual(); desenhar(); avisar('Cor trocada!'); }
 function mudarFundo(chave) {
-  if (TEM_ARQUIVO.includes(chave) && !visual.midia) { escolherArquivoDeFundo(chave); return; }
   visual.fundo = chave; guardarVisual(); levarAparenciaPraConta(); aplicarVisual(); desenhar();
-}
-function mudarDesfoque(v) { visual.desfoque = Number(v); guardarVisual(); levarAparenciaPraConta(); aplicarFundo(); desenhar(); }
-function mudarOpacidade(v) { visual.opacidade = Number(v); guardarVisual(); levarAparenciaPraConta(); aplicarFundo(); desenhar(); }
-function mudarBrilho(v) { visual.brilho = Number(v); guardarVisual(); levarAparenciaPraConta(); aplicarFundo(); desenhar(); }
-
-/**
- * Escolher o arquivo de fundo: foto, GIF ou vídeo.
- *
- * O arquivo vai para o IndexedDB, não para o localStorage: um vídeo
- * de poucos segundos já estoura o limite de lá, e virar texto ainda
- * infla o tamanho em um terço.
- */
-function escolherArquivoDeFundo(qual) {
-  const campo = document.createElement('input');
-  campo.type = 'file';
-  campo.accept = ACEITA[qual] || 'image/*';
-  campo.onchange = async () => {
-    const arquivo = campo.files?.[0];
-    if (!arquivo) return;
-    if (arquivo.size > 120 * 1024 * 1024) {
-      avisar('Esse aí é grande demais, tenta um menor');
-      return;
-    }
-    try {
-      visual.midia = await guardarMidia(arquivo);
-      visual.fundo = visual.midia.tipo === 'video' ? 'video'
-                   : (arquivo.type === 'image/gif' ? 'gif' : 'foto');
-      visual.foto = '';
-      guardarVisual(); levarAparenciaPraConta(); aplicarVisual(); desenhar();
-      avisar('Ficou bonito!');
-      // Com o Drive ligado e o acesso valendo, já leva pros outros
-      // aparelhos. Sem acesso, a tela de Fundo mostra "Enviar pro Drive".
-    } catch (e) {
-      avisar('Não consegui guardar esse arquivo');
-      console.warn(e);
-    }
-  };
-  campo.click();
-}
-
-async function tirarFoto() {
-  // Tirar aqui tira de todos: sem isto o outro aparelho traria de volta.
-  if (fundoDrive()) {
-    const id = fundoDrive().id;
-    guardarDriveCfg('fundoDrive', null);
-    if (temAcesso()) jogarNaLixeira(id).catch(() => {});
-  }
-  await apagarMidia();
-  visual.midia = null;
-  visual.foto = '';
-  visual.fundo = 'nenhum';
-  guardarVisual(); levarAparenciaPraConta(); aplicarVisual(); desenhar();
-  avisar('Tirei o fundo');
 }
 
 /* ===================================================================
@@ -6947,11 +6845,8 @@ function tituloComAjuda(texto, assunto) {
 const EXPLICACOES = {
   fundo: {
     titulo: 'O fundo',
-    texto: `Os primeiros são desenhados pelo app e ficam bem em qualquer tema.
-      Os três últimos são seus: foto, GIF ou vídeo, e ficam só neste aparelho
-      (os desenhados vão com a sua conta). Escolhendo um seu, aparecem
-      os controles de brilho, vidro e transparência para você deixar o texto
-      legível por cima dele.`,
+    texto: `São todos desenhados pelo app e ficam bem em qualquer tema e cor.
+      O que você escolher vai com a sua conta para os outros aparelhos.`,
   },
   tema: {
     titulo: 'Claro ou escuro',
@@ -6963,23 +6858,6 @@ const EXPLICACOES = {
     texto: `É a cor dos botões, dos ícones e dos destaques. Cada uma tem uma
       versão para o tema claro e outra para o escuro, então trocar de tema não
       estraga a cor que você escolheu.`,
-  },
-  transparencia: {
-    titulo: 'Transparência e efeito vidro',
-    texto: `<b>Transparência</b> é o quanto o fundo aparece através dos cartões.
-      Quanto mais transparente, mais você vê o fundo, e mais difícil fica ler
-      os números.<br><br>
-      <b>Efeito vidro</b> deixa o fundo borrado onde ele atravessa. É o que
-      permite ver o fundo sem perder a leitura: o desenho continua ali, mas sem
-      concorrer com os números.<br><br>
-      Se as letras sumirem, diminua a transparência ou aumente o vidro. E se o
-      seu fundo for muito claro, troque o tema para claro, eu não tenho como
-      adivinhar a foto que você escolheu.`,
-  },
-  brilho: {
-    titulo: 'Brilho do fundo',
-    texto: `Escurece a sua foto, GIF ou vídeo sem mexer nos cartões. É o jeito
-      mais rápido de fazer um fundo claro demais parar de brigar com o texto.`,
   },
   fonte: {
     titulo: 'A fonte',
@@ -7043,7 +6921,7 @@ function parteDaFonte() {
 }
 
 function parteDoFundo() {
-  const temFundo = visual.fundo !== 'nenhum';
+  const temFundo = temDesenho();
   return `
     ${tituloComAjuda('Escolha um', 'fundo')}
     <div class="fundos">
@@ -7053,102 +6931,18 @@ function parteDoFundo() {
           <span class="fundo__nome">${f.nome}</span>
         </button>`).join('')}
     </div>
-    ${visual.midia ? `<div class="rodape-form" style="margin-top:0">
-      <button class="secundario" onclick="escolherArquivoDeFundo('${visual.fundo}')">Trocar</button>
-      <button class="apagar" onclick="tirarFoto()">Tirar</button>
-    </div>
-    <p class="explica explica--fraco" style="margin-top:6px">
-      ${escapar(visual.midia.nome || 'arquivo')} · ${emTamanho(visual.midia.tamanho)}
-      ${visual.fundo === 'video' ? ' · sem som, como todo fundo deve ser' : ''}
-    </p>` : ''}
-    ${linhaDoFundoNoDrive()}
-
     ${temFundo ? `
-      ${tituloComAjuda('Como vai ficar', 'transparencia')}
-      ${previaDoFundo()}
-
-      ${TEM_ARQUIVO.includes(visual.fundo) ? `
-        ${tituloComAjuda('Brilho do fundo', 'brilho')}
-        <div class="medidas">
-          ${BRILHOS.map((b) => `
-            <button class="medida ${b.valor===visual.brilho?'medida--ativa':''}"
-              onclick="mudarBrilho(${b.valor})">${b.nome}</button>`).join('')}
-        </div>
-
-      <div class="secao-form__nome">Efeito vidro nos cartões</div>
-      <div class="medidas">
-        ${DESFOQUES.map((d) => `
-          <button class="medida ${d.valor===visual.desfoque?'medida--ativa':''}"
-            onclick="mudarDesfoque(${d.valor})">${d.nome}</button>`).join('')}
-      </div>
-
-      <div class="secao-form__nome">Transparência dos cartões</div>
-      <div class="medidas">
-        ${OPACIDADES.map((o) => `
-          <button class="medida ${o.valor===visual.opacidade?'medida--ativa':''}"
-            onclick="mudarOpacidade(${o.valor})">${o.nome}</button>`).join('')}
-      </div>` : ''}` : ''}`;
+      <div class="secao-form__nome">Como vai ficar</div>
+      ${previaDoFundo()}` : ''}`;
 }
-
-/**
- * Preenche os lugares que mostram o arquivo de fundo (a prévia e a
- * miniatura) assim que ele é lido do IndexedDB. Não dá para fazer
- * isso na montagem do HTML porque a leitura é assíncrona.
- */
-async function preencherAmostrasDeArquivo() {
-  if (!TEM_ARQUIVO.includes(visual.fundo)) return;
-  const m = await lerMidia();
-  if (!m) return;
-  for (const onde of document.querySelectorAll('.amostra-arquivo, .previa__papel--arquivo')) {
-    onde.innerHTML = '';
-    if (m.tipo === 'video') {
-      const v = document.createElement('video');
-      v.src = m.url; v.autoplay = true; v.loop = true; v.muted = true;
-      v.playsInline = true; v.setAttribute('muted', '');
-      v.className = 'papel__video';
-      onde.appendChild(v);
-    } else {
-      onde.style.backgroundImage = `url(${m.url})`;
-      onde.style.backgroundSize = 'cover';
-      onde.style.backgroundPosition = 'center';
-    }
-  }
-}
-
-/* Valores prontos em vez de barrinha: é mais fácil acertar e mais
-   fácil repetir. Os nomes dizem o efeito, o número fica escondido. */
-const DESFOQUES = [
-  { nome: 'Nenhum', valor: 0 },
-  { nome: 'Leve',   valor: 4 },
-  { nome: 'Médio',  valor: 10 },
-  { nome: 'Forte',  valor: 18 },
-  { nome: 'Vidro',  valor: 28 },
-];
-const OPACIDADES = [
-  { nome: 'Sólido',          valor: 100 },
-  { nome: 'Quase sólido',    valor: 88 },
-  { nome: 'Translúcido',     valor: 72 },
-  { nome: 'Bem clarinho',    valor: 55 },
-  { nome: 'Quase invisível', valor: 38 },
-];
-const BRILHOS = [
-  { nome: 'Normal',        valor: 100 },
-  { nome: 'Um pouco',      valor: 80 },
-  { nome: 'Na metade',     valor: 60 },
-  { nome: 'Bem escuro',    valor: 40 },
-  { nome: 'Quase apagado', valor: 22 },
-];
 
 /**
  * A prévia: o fundo escolhido com quatro elementos de mentira por
- * cima. É o único jeito de decidir vidro e transparência sem sair da
- * tela para conferir.
+ * cima, para escolher sem sair da tela para conferir.
  */
 function previaDoFundo() {
-  const ehArquivo = TEM_ARQUIVO.includes(visual.fundo) && visual.midia;
-  const veu = ehArquivo ? (100 - visual.brilho) / 100 : 0;
   return `<div class="previa">
-    <span class="previa__papel ${ehArquivo ? 'previa__papel--arquivo' : 'papel--' + visual.fundo}">
+    <span class="previa__papel papel--${visual.fundo}">
       ${visual.fundo === 'aurora'
         ? '<span style="position:absolute;left:5%;top:-20%;width:170px;height:170px;border-radius:50%;background:radial-gradient(circle,color-mix(in srgb,var(--menta) 55%,transparent) 0%,transparent 70%)"></span>'
         : ''}
@@ -7157,7 +6951,6 @@ function previaDoFundo() {
           '<span style="position:absolute;left:70%;bottom:40px;width:16px;height:16px;border-radius:50%;background:color-mix(in srgb,var(--menta) 28%,transparent)"></span>'
         : ''}
     </span>
-    <span class="previa__veu" style="opacity:${veu}"></span>
 
     <div class="previa__cartao">
       <span class="pastilha pastilha--menta">${icone('cartao', 17)}</span>
@@ -7187,20 +6980,8 @@ function previaDoFundo() {
 
 /** Uma miniatura de cada fundo, desenhada com o próprio CSS dele. */
 function amostraDeFundo(chave) {
-  if (chave === 'nenhum') return '';
-  if (TEM_ARQUIVO.includes(chave)) {
-    const escolhido = visual.midia && visual.fundo === chave;
-    const rotulo = { foto: 'Escolher', gif: 'Escolher GIF', video: 'Escolher vídeo' }[chave];
-    if (!escolhido) {
-      return `<span style="position:absolute;inset:0;display:grid;place-items:center;gap:4px;
-            align-content:center;color:var(--menta-frente);background:var(--menta-fundo)">
-           ${icone(chave === 'video' ? 'filme' : 'mais', 26)}
-           <span style="font-size:11px;font-weight:700">${rotulo}</span>
-         </span>`;
-    }
-    return `<span class="amostra-arquivo" data-tipo="${chave}"></span>
-       <span style="position:absolute;inset:0;background:#000;opacity:${(100-visual.brilho)/100}"></span>`;
-  }
+  if (chave === 'liso') return '<span style="position:absolute;inset:0;background:var(--fundo)"></span>';
+  if (chave === 'suave') return '<span class="amostra-degrade"></span>';
   const bolinhas = chave === 'bolhas'
     ? '<span style="position:absolute;left:20%;bottom:10px;width:20px;height:20px;border-radius:50%;background:color-mix(in srgb,var(--menta) 40%,transparent)"></span>' +
       '<span style="position:absolute;left:60%;bottom:36px;width:13px;height:13px;border-radius:50%;background:color-mix(in srgb,var(--menta) 30%,transparent)"></span>'
@@ -7216,6 +6997,8 @@ function mostrarFolha(html, { larga = false } = {}) {
   if (!$('folha').classList.contains('aberta')) history.pushState({ dentro: true }, '');
   $('folha').classList.toggle('folha--larga', larga);
   $('folha').innerHTML = `<div class="folha__puxador"></div>` + html;
+  $('folha').classList.toggle('folha--dupla', Boolean($('folha').querySelector('.form-colunas')));
+  document.body.classList.add('com-folha');
   $('cortina').classList.add('aberta');
   $('folha').classList.add('aberta');
   ligarMascaras($('folha'));
@@ -7227,6 +7010,7 @@ function fecharFolha() {
   if ($('folha').contains(document.activeElement)) document.activeElement.blur();
   conferencia.voltar = null;
   $('cortina').classList.remove('aberta');
+  document.body.classList.remove('com-folha');
   $('folha').classList.remove('aberta');
 }
 
@@ -7310,7 +7094,7 @@ Object.assign(window, {
   abrirNovo, abrirMenuInvestir, abrirNovoDevedor, desenhar, redesenharLista, apagarParcelasAgora, aplicarRenomeio,
   listaInvestimento, painel,
   temaEscolhido, fonteEscolhida, aplicarVisual, restaurarBackup,
-  estado, visual, guardarVisual, preencherAmostrasDeArquivo,
+  estado, visual, guardarVisual,
   conexaoGuardada, mostrarEntrada, esconderEntrada, normalizarEndereco,
   explicarAjuste, listaDaAparencia,
   procurarAtualizacaoAgora, baixarVersaoNova,
@@ -7320,7 +7104,7 @@ Object.assign(window, {
   abrirEspelharBanco, espelharBancoAgora, abrirMandarNoBanco, mandarNoBancoAgora,
   porDataNoCampo, abrirMeta, salvarMeta, virarEstorno,
   sugerirDescricao, esconderSugestoes, usarSugestao, atualizarResumoNovo, mudarFormularioDetalhado, alternarValores,
-  escolherQuitacao, abrirDrive, conectarDrive, desconectarDrive, prepararDrive, anexar, tirarAnexo, enviarFundoAgora, trazerFundoAgora,
+  escolherQuitacao, abrirDrive, conectarDrive, desconectarDrive, prepararDrive, anexar, tirarAnexo,
   mostrarConta, valorDe, entrarNaConta, criarMinhaConta, pedirSenhaNova, salvarSenhaNova,
   juntarComAConta, ficarSoComAConta, abrirConta, pedirParaSair, mandarLinkDeSenha, sairDaConta,
   procurarNaAjuda, escolherGrupoAjuda, abrirPerguntaAjuda, abrirPrimeirosPassos, irNoTour, dispensarTour,
@@ -7335,21 +7119,21 @@ Object.assign(window, {
   abrir, abrirDevedor, abrirInvestimento, abrirReajuste, apagarRendimento,
   apagarTudoMesmo, apagarTudoPasso1, apagarTudoPasso2, apagarTudoPasso3, avisar, baixarBackup,
   baixarBackupAntesDeApagar, abrirAppDepoisDeLigar, primeiraSincronia, voltarSemTrocar, conectar, conferirPalavra, confirmarReajuste, escolher,
-  escolherArquivoDeBackup, escolherArquivoDeFundo, trocarDeBanco, excluir, excluirDevedor, explicarSaldo, explicarSobra,
+  escolherArquivoDeBackup, trocarDeBanco, excluir, excluirDevedor, explicarSaldo, explicarSobra,
   fecharFolha, gravarInvestir, gravarNovo, gravarNovoDevedor, ir,
-  irNoAjuste, limparSelecao, marcar, marcarTodosComo, mostrarEntrada, mudarBrilho,
-  mudarCor, mudarDesfoque, mudarFundo, mudarMes,
-  mudarNome, mudarOpacidade, operacaoInvestir, pedirBackupParaRestaurar, previverReajuste,
-  salvar, salvarDevedor, salvarRendimento, tirarFoto, trocarFonte, trocarTema,
+  irNoAjuste, limparSelecao, marcar, marcarTodosComo, mostrarEntrada,
+  mudarCor, mudarFundo, mudarMes,
+  mudarNome, operacaoInvestir, pedirBackupParaRestaurar, previverReajuste,
+  salvar, salvarDevedor, salvarRendimento, trocarFonte, trocarTema,
   trocarTipoNovo, usarSoNesteAparelho, virarDevedor, virarStatus, voltarDosAjustes, voltarParaHoje,
 });
 
 /* ===================================================================
-   Google Drive: comprovantes e fundo.
+   Google Drive: comprovantes.
 
    Cada pessoa conecta o Drive DELA (permissão "drive.file": o app só
    vê o que ele mesmo criou). O que fica na conta do Meus Gastos é só
-   o endereço dos arquivos (D.config.drive, D.config.fundoDrive e o
+   o endereço dos arquivos (D.config.drive e o
    x.anexo de cada lançamento), então qualquer aparelho com a mesma
    conta acha os mesmos arquivos.
 
@@ -7380,7 +7164,7 @@ async function pastasDoDrive() {
   if (pastasConferidas) return driveCfg();
   const p = await garantirPastas(driveCfg() || {});
   const antes = driveCfg() || {};
-  if (p.pasta !== antes.pasta || p.comprovantes !== antes.comprovantes || p.fundo !== antes.fundo) {
+  if (p.pasta !== antes.pasta || p.comprovantes !== antes.comprovantes) {
     guardarDriveCfg('drive', { ...antes, ...p });
   }
   pastasConferidas = true;
@@ -7393,8 +7177,8 @@ function cartaoDoDrive() {
     <span class="pastilha ${c ? 'pastilha--verde' : 'pastilha--menta'}">${icone('nuvem')}</span>
     <span class="cartao__meio">
       <div class="chave__nome">Google Drive</div>
-      <div class="chave__sub">${c ? escapar(c.email || 'Conectado') + ' · comprovantes e fundo'
-        : 'Guarde comprovantes e o fundo no seu Drive'}</div>
+      <div class="chave__sub">${c ? escapar(c.email || 'Conectado') + ' · comprovantes'
+        : 'Guarde comprovantes no seu Drive'}</div>
     </span>
     <span class="cartao__acao">${icone('seta', 15)}</span>
   </button>`;
@@ -7407,7 +7191,7 @@ function abrirDrive() {
     mostrarFolha(`
       <div class="folha__titulo">Google Drive</div>
       <p class="explica">Conecte o <b>seu</b> Google Drive para anexar comprovantes nos lançamentos
-        e levar o fundo (foto, GIF ou vídeo) para todos os seus aparelhos.</p>
+        e ver em todos os seus aparelhos.</p>
       <div class="conta">
         ${linhaDeTexto('Onde fica', 'Uma pasta "Meus Gastos" no seu Drive')}
         ${linhaDeTexto('O que o app vê', 'Só os arquivos que ele criou')}
@@ -7428,7 +7212,7 @@ function abrirDrive() {
        href="https://drive.google.com/drive/folders/${encodeURIComponent(c.pasta)}" target="_blank" rel="noopener">
       <span class="pastilha pastilha--verde">${icone('nuvem')}</span>
       <span class="cartao__meio"><div class="chave__nome">Abrir a pasta no Drive</div>
-        <div class="chave__sub">Seus comprovantes e o fundo ficam lá</div></span>
+        <div class="chave__sub">Seus comprovantes ficam lá</div></span>
       <span class="cartao__acao">${icone('seta', 15)}</span>
     </a>
     <button class="cartao" style="margin-top:10px" onclick="desconectarDrive()">
@@ -7451,7 +7235,6 @@ async function conectarDrive() {
     fecharFolha();
     desenhar();
     avisar('Drive conectado! Criei a pasta Meus Gastos');
-    trazerFundoSeFaltar();
   } catch (e) {
     avisar(e.message || 'Não deu pra conectar o Drive');
     console.warn('Drive:', e);
@@ -7561,82 +7344,6 @@ async function tirarAnexo(id) {
   }
 }
 
-/* ---------- fundo pelo Drive ---------- */
-
-const fundoDrive = () => D?.config?.fundoDrive || null;
-const fundoFaltando = () => Boolean(fundoDrive()?.id && fundoDrive().id !== visual.midia?.driveId);
-
-async function mandarFundoProDrive(arquivo) {
-  const p = await pastasDoDrive();
-  const f = await enviarArquivo(arquivo, p.fundo, 'fundo - ' + (arquivo.name || 'arquivo'));
-  const antigo = fundoDrive()?.id;
-  guardarDriveCfg('fundoDrive', { id: f.id, nome: arquivo.name || f.nome, tamanho: f.tamanho,
-    tipo: f.tipo, fundo: visual.fundo });
-  if (visual.midia) { visual.midia.driveId = f.id; guardarVisual(); }
-  if (antigo && antigo !== f.id) jogarNaLixeira(antigo).catch(() => {});
-}
-
-/** Botão "Enviar pro Drive" da tela de Fundo. */
-async function enviarFundoAgora() {
-  try {
-    if (!(await acessoAoDrive())) { desenhar(); avisar('Pronto, toca de novo pra enviar'); return; }
-    const arquivo = await lerArquivoDaMidia();
-    if (!arquivo) { avisar('Não achei o arquivo do fundo aqui'); return; }
-    avisar('Enviando o fundo pro Drive…');
-    await mandarFundoProDrive(new File([arquivo], visual.midia?.nome || 'fundo', { type: arquivo.type }));
-    desenhar();
-    avisar('Fundo no Drive: vai aparecer nos outros aparelhos');
-  } catch (e) { avisar(e.message || 'Não consegui enviar'); console.warn('Drive:', e); }
-}
-
-async function baixarFundoDoDrive() {
-  const f = fundoDrive();
-  const blob = await baixarArquivo(f.id);
-  const arquivo = new File([blob], f.nome || 'fundo', { type: blob.type || f.tipo });
-  visual.midia = { ...(await guardarMidia(arquivo)), driveId: f.id };
-  visual.fundo = TEM_ARQUIVO.includes(f.fundo) ? f.fundo : (visual.midia.tipo === 'video' ? 'video' : 'foto');
-  visual.foto = '';
-  guardarVisual(); aplicarVisual(); desenhar();
-}
-
-/** Botão "Trazer o fundo do Drive". */
-async function trazerFundoAgora() {
-  try {
-    if (!(await acessoAoDrive())) { desenhar(); avisar('Pronto, toca de novo pra trazer'); return; }
-    avisar('Trazendo o fundo do Drive…');
-    await baixarFundoDoDrive();
-    avisar('Ficou bonito!');
-  } catch (e) { avisar(e.sumiu ? 'O fundo não está mais no Drive' : (e.message || 'Não deu')); }
-}
-
-/** Desligado na 7.16: foto, GIF e vídeo de fundo ficam em cada aparelho. */
-function trazerFundoSeFaltar() {
-  return;
-  // eslint-disable-next-line no-unreachable
-  if (!fundoFaltando() || !temAcesso()) return;
-  baixarFundoDoDrive().catch((e) => console.warn('Fundo do Drive:', e?.message || e));
-}
-
-function linhaDoFundoNoDrive() {
-  // 7.16: sem Drive no fundo. Só avisa que o arquivo é deste aparelho.
-  return TEM_ARQUIVO.includes(visual.fundo) ? `<p class="explica explica--fraco" style="margin-top:10px">
-      Foto, GIF e vídeo ficam só neste aparelho. A cor e os fundos desenhados vão com a sua conta.</p>` : '';
-  // eslint-disable-next-line no-unreachable
-  if (fundoFaltando()) return `<button class="cartao" style="margin-top:10px" onclick="trazerFundoAgora()">
-      <span class="pastilha pastilha--verde">${icone('nuvem')}</span>
-      <span class="cartao__meio"><div class="chave__nome">Trazer o fundo do Drive</div>
-        <div class="chave__sub">${escapar(fundoDrive().nome || 'Seu fundo')} · escolhido em outro aparelho</div></span>
-    </button>`;
-  if (!driveConectado() || !visual.midia || !TEM_ARQUIVO.includes(visual.fundo)) return '';
-  if (visual.midia.driveId) return `<p class="explica explica--fraco" style="margin-top:10px">
-      Este fundo está no seu Drive e aparece nos seus outros aparelhos.</p>`;
-  return `<button class="cartao" style="margin-top:10px" onclick="enviarFundoAgora()">
-      <span class="pastilha pastilha--verde">${icone('nuvem')}</span>
-      <span class="cartao__meio"><div class="chave__nome">Enviar pro Drive</div>
-        <div class="chave__sub">Para aparecer nos seus outros aparelhos</div></span>
-    </button>`;
-}
-
 /* ---------- devedores que ficaram para trás ---------- */
 
 /** Quem não pagou (nem foi somado adiante) em meses antes do que está na tela. */
@@ -7693,7 +7400,6 @@ export function iniciarTela(dados) {
   $('fab').onclick = abrirNovo;
   $('cortina').onclick = fecharFolha;
   desenhar();
-  trazerFundoSeFaltar();
   setTimeout(talvezMostrarResumo, 1500);
 }
 
@@ -7705,7 +7411,6 @@ export function redesenharTudo(dados) {
   aplicarAparenciaDaConta();
   desenhar();
   if (retratoAberto()) atualizarRetrato();
-  trazerFundoSeFaltar();
   setTimeout(talvezMostrarResumo, 600);
 }
 
