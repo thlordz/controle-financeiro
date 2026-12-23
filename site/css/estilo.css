@@ -1047,7 +1047,21 @@ body:not(.com-fundo) .painel :is(.cartao,.chave){ background:var(--cartao); box-
   .form-colunas{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:0 36px;align-items:start}
   .form-colunas > div > .secao-form__nome:first-child{margin-top:4px}
   .folha--dupla > .form-colunas{margin-top:12px}
-  .form-acoes{display:flex;align-items:center;gap:12px;margin-top:10px}
+  /* Os detalhes são a coluna da direita: um traço no meio, e o nome
+     vira título (não fecha mais). */
+  .form-colunas > .mais-detalhes{margin:0;border-top:0;padding:10px 0 0 28px;align-self:stretch}
+  .form-colunas:has(> .mais-detalhes){gap:0 28px}
+  .form-colunas > .mais-detalhes[open]{border-left:1px solid var(--linha)}
+  .form-colunas > .mais-detalhes[open] > summary{pointer-events:none;padding-top:0}
+  .form-colunas > .mais-detalhes[open] .mais-detalhes__nome{color:var(--texto)}
+  .form-colunas > .mais-detalhes[open] .mais-detalhes__nome::after,
+  .form-colunas > .mais-detalhes[open] .mais-detalhes__resumo{display:none}
+  .form-colunas > div > .valorao{margin-bottom:14px}
+  .form-colunas > .mais-detalhes .fichas{gap:5px;flex-wrap:nowrap}
+  .form-colunas > .mais-detalhes .fichas > *{padding-left:9px;padding-right:9px;font-size:12.5px;white-space:nowrap}
+  /* Presos embaixo: se a janela rolar, o "Pode salvar" continua à vista. */
+  .form-acoes{display:flex;align-items:center;gap:12px;position:sticky;bottom:-26px;z-index:2;
+    margin:0 -32px -26px;padding:12px 32px 26px;background:var(--cartao)}
   .form-acoes > *{flex:1;width:auto!important;margin-top:0!important}
 }
 .pl-topo{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:8px}

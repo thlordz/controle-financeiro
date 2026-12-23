@@ -3458,7 +3458,7 @@ function telaAjustes() {
         <span class="chave__trilho"><span class="chave__bola"></span></span>
         <span class="chave__texto">
           <div class="chave__nome">Lançar sempre detalhado</div>
-          <div class="chave__sub">Abre o lançamento novo com todos os campos, sem precisar tocar em "Mais detalhes"</div>
+          <div class="chave__sub">No celular, abre o lançamento novo com todos os campos, sem precisar tocar em "Mais detalhes". No computador já é assim</div>
         </span>
       </label>
       <label class="chave aj-chave">
@@ -4106,12 +4106,12 @@ function formulario(x, recebe, pre) {
     && String(x.data || '') >= REPOR_AUTOMATICO_DESDE && praRepor(D).itens.length;
   const retirada = recebe && texto(x.categoria) === 'investimento';
   return `
+    <div class="form-colunas"><div>
     <div class="valorao">
       <span class="valorao__moeda">R$</span>
       <input class="valorao__numero dinheiro" id="${pre}-valor" inputmode="numeric" placeholder="0,00"
              value="${(Number(x.valor)||0).toFixed(2).replace('.',',')}" autocomplete="off" aria-label="Quanto?">
     </div>
-    <div class="form-colunas"><div>
     <div class="campo">
       <div class="campo__nome">O que foi?</div>
       <input id="${pre}-desc" value="${escapar(x.descricao)}" placeholder="Mercado, salário, uber…" autocomplete="off">
@@ -4119,13 +4119,11 @@ function formulario(x, recebe, pre) {
     ${recebe ? '' : `<div class="campo">
       <div class="campo__nome">Pagou como?</div>
       ${seletor(pre+'-forma', LISTAS.formaPgto, x.formaPgto, '')}
-    </div>
-    </div><div>`}
+    </div>`}
     <div class="campo">
       <div class="campo__nome">É do tipo…</div>
       ${categoriasRapidas(pre+'-cat', recebe, x.categoria)}
     </div>
-    ${recebe ? '</div><div>' : ''}
     <div class="campo">
       <div class="campo__nome">Repete?</div>
       <div class="escolhas escolhas--repete" id="${pre}-fixa">
@@ -4133,11 +4131,10 @@ function formulario(x, recebe, pre) {
         <button type="button" class="${todoMes ? 'ativo' : ''}" onclick="escolher(this)">Todo mês</button>
       </div>
     </div>
-    </div></div>
+    </div>
 
     <details class="mais-detalhes" open>
       <summary><span class="mais-detalhes__nome">Mais detalhes</span></summary>
-      <div class="form-colunas"><div>
       <div class="campo">
         <div class="campo__nome">Quando foi?</div>
         <input id="${pre}-data" type="date" value="${x.data||''}">
@@ -4156,7 +4153,6 @@ function formulario(x, recebe, pre) {
         <div class="campo__nome">Vai repor esse dinheiro?</div>
         ${simNao(pre+'-repor', x.repor)}
       </div>` : ''}
-      </div><div>
       <div class="campo">
         <div class="campo__nome campo__nome--ajuda">Deixar fora do saldo?
           <button type="button" class="ajudinha" onclick="explicarForaDoSaldo()" aria-label="O que é fora do saldo?">?</button></div>
@@ -4170,8 +4166,8 @@ function formulario(x, recebe, pre) {
         <div class="campo__nome">Comprovante</div>
         <div id="fol-anexo">${blocoDoAnexo(x)}</div>
       </div>` : ''}
-      </div></div>
-    </details>`;
+    </details>
+    </div>`;
 }
 
 /**
@@ -4180,7 +4176,9 @@ function formulario(x, recebe, pre) {
  * Era o formulário inteiro (data, nome, situação, tipo, forma,
  * repetição, anotação) e dava preguiça de preencher. Na frente ficam
  * o valor (que vem de cima), o nome e como pagou; o resto mora em
- * "Mais detalhes", fechado, com um resumo do que vai ser usado.
+ * "Mais detalhes", fechado, com um resumo do que vai ser usado. No
+ * computador sobra espaço: os detalhes são a segunda coluna, sempre
+ * aberta (`mostrarFolha`).
  *
  * A situação, escondida, precisa acertar sozinha (`situacaoAutomatica`)
  * até a pessoa tocar nela. Depois de tocada, vale o que ela escolheu.
@@ -4189,6 +4187,12 @@ function formularioNovo(x, recebe) {
   const st = recebe ? LISTAS.statusReceita : LISTAS.statusDespesa;
   return `
     <div class="form-colunas"><div>
+    <div class="valorao">
+      <span class="valorao__moeda">R$</span>
+      <input class="valorao__numero dinheiro" id="valor-novo" inputmode="numeric"
+             placeholder="0,00" value="" autocomplete="off">
+      <div class="valorao__dica">vai digitando, eu começo pelos centavos</div>
+    </div>
     <div class="campo">
       <div class="campo__nome">O que foi?</div>
       <input id="novo-desc" value="" placeholder="Mercado, salário, uber…"
@@ -4200,12 +4204,10 @@ function formularioNovo(x, recebe) {
       <div class="campo__nome">Pagou como?</div>
       ${seletor('novo-forma', LISTAS.formaPgto, x.formaPgto, '')}
     </div>`}
-    ${recebe ? '' : '</div><div>'}
     <div class="campo">
       <div class="campo__nome">É do tipo…</div>
       ${categoriasRapidas('novo-cat', recebe)}
     </div>
-    ${recebe ? '</div><div>' : ''}
     <div class="campo">
       <div class="campo__nome">Repete?</div>
       <div class="escolhas escolhas--repete" id="novo-repete">
@@ -4231,14 +4233,13 @@ function formularioNovo(x, recebe) {
         <p class="parcelas-novo__conta" id="novo-conta"></p>
       </div>
     </div>
-    </div></div>
+    </div>
 
     <details class="mais-detalhes" ${formularioDetalhado() ? 'open' : ''}>
       <summary>
         <span class="mais-detalhes__nome">Mais detalhes</span>
         <span class="mais-detalhes__resumo" id="novo-resumo"></span>
       </summary>
-      <div class="form-colunas"><div>
       <div class="campo">
         <div class="campo__nome">Quando foi?</div>
         <input id="novo-data" type="date" value="${x.data||''}" oninput="atualizarResumoNovo()">
@@ -4248,7 +4249,6 @@ function formularioNovo(x, recebe) {
         <div class="campo__nome">Como está?</div>
         ${fichasDeStatus('novo-situacao', st, '', recebe ? 'Recebido' : 'Pago').replace('class="escolhas"', 'class="escolhas" data-auto="sim"')}
       </div>
-      </div><div>
     <div class="campo">
       <div class="campo__nome campo__nome--ajuda">Deixar fora do saldo?
         <button type="button" class="ajudinha" onclick="explicarForaDoSaldo()" aria-label="O que é fora do saldo?">?</button></div>
@@ -4258,8 +4258,8 @@ function formularioNovo(x, recebe) {
         <div class="campo__nome">Quer anotar mais alguma coisa?</div>
         <textarea id="novo-obs" placeholder="Fica só pra você"></textarea>
       </div>
-      </div></div>
-    </details>`;
+    </details>
+    </div>`;
 }
 
 /**
@@ -4861,12 +4861,6 @@ function desenharNovo() {
       <button class="${recebe?'ativo':''}" onclick="trocarTipoNovo('receita')">Entrou dinheiro</button>
       <button class="${recebe?'':'ativo'}" onclick="trocarTipoNovo('despesa')">Saiu dinheiro</button>
     </div>` : ''}
-    <div class="valorao">
-      <span class="valorao__moeda">R$</span>
-      <input class="valorao__numero dinheiro" id="valor-novo" inputmode="numeric"
-             placeholder="0,00" value="" autocomplete="off">
-      <div class="valorao__dica">vai digitando, eu começo pelos centavos</div>
-    </div>
     ${formularioNovo(vazio, recebe)}
     <div class="form-acoes">
     <button class="principal" onclick="gravarNovo()">Pode salvar</button>
@@ -6998,6 +6992,12 @@ function mostrarFolha(html, { larga = false } = {}) {
   $('folha').classList.toggle('folha--larga', larga);
   $('folha').innerHTML = `<div class="folha__puxador"></div>` + html;
   $('folha').classList.toggle('folha--dupla', Boolean($('folha').querySelector('.form-colunas')));
+  // No computador os detalhes são a coluna da direita: já vêm abertos.
+  const detalhes = $('folha').querySelector('.form-colunas > .mais-detalhes');
+  if (detalhes && window.matchMedia('(min-width:1100px)').matches) {
+    detalhes.open = true;
+    detalhes.querySelector('summary').tabIndex = -1;
+  }
   document.body.classList.add('com-folha');
   $('cortina').classList.add('aberta');
   $('folha').classList.add('aberta');
