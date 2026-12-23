@@ -28,6 +28,19 @@ function quando(valor) {
   return Number.isFinite(t) ? t : 0;
 }
 
+/**
+ * De quando é o saldo inicial (`ajusteSaldo`) desta config.
+ *
+ * Ele tem carimbo próprio porque a config inteira viaja em bloco:
+ * trocar a cor num aparelho vazio levava junto um saldo zerado. Config
+ * antiga não tem esse carimbo: valor de verdade usa o da config, e zero
+ * sem carimbo não é informação, é aparelho vazio, então nunca vence.
+ */
+export function carimboDoSaldo(config) {
+  if (config?.ajusteSaldoEm) return config.ajusteSaldoEm;
+  return Number(config?.ajusteSaldo) ? (config.atualizadoEm || '1970-01-02T00:00:00.000Z') : '';
+}
+
 /** Índice { id -> lançamento } de uma lista. */
 function porId(lista) {
   const mapa = new Map();
@@ -152,6 +165,15 @@ export function juntar(local, externo) {
     : quando(outro.config?.atualizadoEm) > quando(base.config?.atualizadoEm)
       ? outro.config : base.config;
   saida.config = { ...base.config, ...configMaisNova };
+
+  // O saldo inicial é decidido à parte, pelo carimbo dele.
+  const saldoDaqui = carimboDoSaldo(base.config);
+  const saldoDeLa = carimboDoSaldo(outro.config);
+  if (saldoDaqui || saldoDeLa) {
+    const deLa = quando(saldoDeLa) > quando(saldoDaqui);
+    saida.config.ajusteSaldo = Number((deLa ? outro : base).config.ajusteSaldo) || 0;
+    saida.config.ajusteSaldoEm = deLa ? saldoDeLa : saldoDaqui;
+  }
 
   // Tema, fonte e papel de parede são de cada aparelho: não viajam.
   saida.personalizacao = base.personalizacao;

@@ -167,7 +167,10 @@ export function normalizar(bruto) {
   // certo para quem está começando.
   const temLancamentos = ['receitas', 'despesas', 'devedores', 'investimento']
     .some((t) => Array.isArray(d[t]) && d[t].length > 0);
-  if (temLancamentos && !config.atualizadoEm) config.atualizadoEm = carimboAntigo;
+  // Config só com os valores de fábrica também fica sem carimbo: é um
+  // aparelho que saiu da conta e ganhou um lançamento, não uma escolha.
+  const configDeVerdade = Boolean(Number(config.ajusteSaldo) || Number(config.metaInvestimento));
+  if (temLancamentos && configDeVerdade && !config.atualizadoEm) config.atualizadoEm = carimboAntigo;
 
   // Ensina ao aparelho o carimbo mais novo que este arquivo conhece,
   // para uma alteração feita agora nunca nascer mais velha que ele.

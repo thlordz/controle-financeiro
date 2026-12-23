@@ -15,7 +15,7 @@
 // separada para corromper — a marca de tempo É a fila.
 // =========================================================
 
-import { juntar } from './juntar.js';
+import { juntar, carimboDoSaldo } from './juntar.js';
 import { novoId, PREFIXO, agora, anotarCarimbo } from './dominio.js';
 import { contaLogada } from './conta.js';
 
@@ -66,6 +66,7 @@ export async function baixar(cliente, desde) {
     removidos: [], logAcesso: [], config: {}
   };
   let maisNovo = desde || '';
+  let saldo = null;
 
   for (const linha of r?.linhas || []) {
     if (linha.atualizado_em > maisNovo) maisNovo = linha.atualizado_em;
@@ -89,8 +90,14 @@ export async function baixar(cliente, desde) {
       remoto.config = conteudo;
     } else if (linha.tipo === 'estado' && linha.id === 'frequencia') {
       remoto.logAcesso = conteudo.logAcesso || [];
+    } else if (linha.tipo === 'estado' && linha.id === 'saldo') {
+      saldo = { ajusteSaldo: conteudo.ajusteSaldo, ajusteSaldoEm: linha.atualizado_em };
     }
   }
+
+  // A linha própria do saldo manda no que veio dentro da config, que
+  // uma versão antiga do app pode ter zerado.
+  if (saldo) remoto.config = { ...remoto.config, ...saldo };
 
   return { remoto, maisNovo };
 }
@@ -175,6 +182,16 @@ export async function conferirSobras(cliente, dados) {
     }
   }
 
+  // O saldo inicial também passa pela conferência, nos dois sentidos.
+  const saldoDaqui = carimboDoSaldo(dados.config);
+  const saldoDeLa = la.get('estado|saldo');
+  if (saldoDeLa && quando(saldoDeLa.atualizado_em) > quando(saldoDaqui)) {
+    buscar.push(saldoDeLa);
+  } else if (saldoDaqui && quando(saldoDaqui) > quando(saldoDeLa?.atualizado_em)) {
+    subir.push(comandoDeGravar('estado', 'saldo',
+      { ajusteSaldo: Number(dados.config.ajusteSaldo) || 0 }, saldoDaqui));
+  }
+
   // Busca o conteúdo só dos que faltam, em blocos, para o pedido não
   // virar um texto gigante quando o buraco for grande.
   const meus = new Map(LISTAS.flatMap((t) => (dados[t] || []).map((x) => [`${t}|${x?.id}`, x])));
@@ -189,6 +206,11 @@ export async function conferirSobras(cliente, dados) {
       anotarCarimbo(linha.atualizado_em);
       let conteudo = null;
       try { conteudo = JSON.parse(linha.conteudo || 'null'); } catch { conteudo = null; }
+      if (conteudo && linha.tipo === 'estado' && linha.id === 'saldo') {
+        remoto.config = { ajusteSaldo: conteudo.ajusteSaldo, ajusteSaldoEm: linha.atualizado_em };
+        achados++;
+        continue;
+      }
       if (!conteudo || !LISTAS.includes(linha.tipo)) continue;
       // Aporte e retirada são recalculados a partir de Despesas e
       // Receitas, e o arquivo local os descarta ao abrir. Trazer de
@@ -403,6 +425,11 @@ export function reetiquetarLegados(dados) {
  */
 export async function sincronizar({ cliente, dados, desde = '' }) {
   await garantirTabela(cliente);
+
+  // Aparelho que acabou de entrar (ou de sair e voltar) está vazio, mas
+  // a marca da última visita pode ter sobrado no localStorage. Com ela,
+  // só viria o que mudou depois, e a config com o saldo ficava para trás.
+  if (!dados.sincroniaIniciada || !dados.config?.atualizadoEm) desde = '';
 
   const { remoto, maisNovo } = await baixar(cliente, desde);
 

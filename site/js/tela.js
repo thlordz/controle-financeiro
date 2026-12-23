@@ -1234,6 +1234,7 @@ function confirmarReajuste() {
   const diferenca = pegarValor('saldo-real') - painel().saldo;
   D.config.ajusteSaldo = (Number(D.config.ajusteSaldo) || 0) + diferenca;
   D.config.atualizadoEm = agora();
+  D.config.ajusteSaldoEm = D.config.atualizadoEm;
   fecharFolha();
   mexeuNosDados();
   desenhar();
@@ -6234,6 +6235,9 @@ async function sairDaConta({ mesmoSemSalvar = false } = {}) {
     }
   }
   saindoDaConta = true;
+  // A marca da última sincronia sai junto (enquanto ainda sei de que
+  // conta ela é): sem ela, entrar de novo baixa a conta inteira.
+  limparConfiguracao();
   await sair();
   saindoDaConta = false;
   limparDadosDesteAparelho();
@@ -6563,6 +6567,7 @@ function apagarTudoMesmo() {
     }
     D.logAcesso.length = 0;
     D.config.ajusteSaldo = 0;
+    D.config.ajusteSaldoEm = agora();
     carimbar(D.config);
     estado.escolhido = null;
     estado.selecao.clear();
@@ -6578,6 +6583,7 @@ function apagarTudoMesmo() {
   D.investimento.length = 0;
   D.logAcesso.length = 0;
   D.config.ajusteSaldo = 0;
+  delete D.config.ajusteSaldoEm;
   limparConfiguracao();
   guardar('cf:soAqui', false);
   estado.escolhido = null;
@@ -6667,8 +6673,17 @@ function guardarVisual() { guardar('cf:visual', visual); }
    vídeo) é grande demais pra conta: esse vai pelo Google Drive. */
 const PADRAO_VISUAL = { cor: 'amarelo', fundo: 'nenhum', desfoque: 8, opacidade: 86, brilho: 100 };
 
+/* Foto, GIF e vídeo são de cada aparelho (7.16): a conta só leva os
+   fundos desenhados pelo app. Com um arquivo aqui, a conta guarda o
+   último fundo desenhado que valia, e ninguém sobrescreve o arquivo. */
+function fundoPraConta() {
+  if (!TEM_ARQUIVO.includes(visual.fundo)) return visual.fundo;
+  const daConta = D?.config?.aparencia?.fundo;
+  return daConta && !TEM_ARQUIVO.includes(daConta) ? daConta : 'nenhum';
+}
+
 function aparenciaDaqui() {
-  return { cor: visual.cor, fundo: visual.fundo, desfoque: visual.desfoque,
+  return { cor: visual.cor, fundo: fundoPraConta(), desfoque: visual.desfoque,
     opacidade: visual.opacidade, brilho: visual.brilho,
     tema: temaEscolhido(), fonte: fonteEscolhida() };
 }
@@ -6701,11 +6716,10 @@ function aplicarAparenciaDaConta() {
   if (mesmaAparencia(a, aparenciaDaqui())) return false;
   if (CORES[a.cor]) visual.cor = a.cor;
   for (const k of ['desfoque', 'opacidade', 'brilho']) if (Number.isFinite(a[k])) visual[k] = a[k];
-  if (FUNDOS[a.fundo]) {
-    // Fundo de arquivo só se o arquivo já está aqui; senão o Drive traz
-    // (trazerFundoSeFaltar) ou a tela de Fundo oferece o botão.
-    if (!TEM_ARQUIVO.includes(a.fundo)) visual.fundo = a.fundo;
-    else if (visual.midia) visual.fundo = a.fundo;
+  // Fundo desenhado vem da conta, a não ser que este aparelho tenha o
+  // seu próprio arquivo: esse fica.
+  if (FUNDOS[a.fundo] && !TEM_ARQUIVO.includes(a.fundo) && !TEM_ARQUIVO.includes(visual.fundo)) {
+    visual.fundo = a.fundo;
   }
   if (TEMAS[a.tema]) aplicarTema(a.tema);
   if (FONTES[a.fonte]) aplicarFonte(a.fonte);
@@ -6865,10 +6879,6 @@ function escolherArquivoDeFundo(qual) {
       avisar('Ficou bonito!');
       // Com o Drive ligado e o acesso valendo, já leva pros outros
       // aparelhos. Sem acesso, a tela de Fundo mostra "Enviar pro Drive".
-      if (driveConectado() && temAcesso()) {
-        mandarFundoProDrive(arquivo).then(() => { desenhar(); avisar('Fundo no Drive: vai aparecer nos outros aparelhos'); })
-          .catch((e) => console.warn('Fundo no Drive:', e?.message || e));
-      }
     } catch (e) {
       avisar('Não consegui guardar esse arquivo');
       console.warn(e);
@@ -6938,7 +6948,8 @@ const EXPLICACOES = {
   fundo: {
     titulo: 'O fundo',
     texto: `Os primeiros são desenhados pelo app e ficam bem em qualquer tema.
-      Os três últimos são seus: foto, GIF ou vídeo. Escolhendo um seu, aparecem
+      Os três últimos são seus: foto, GIF ou vídeo, e ficam só neste aparelho
+      (os desenhados vão com a sua conta). Escolhendo um seu, aparecem
       os controles de brilho, vidro e transparência para você deixar o texto
       legível por cima dele.`,
   },
@@ -7598,13 +7609,19 @@ async function trazerFundoAgora() {
   } catch (e) { avisar(e.sumiu ? 'O fundo não está mais no Drive' : (e.message || 'Não deu')); }
 }
 
-/** Sem toque: só se o acesso ainda vale. Senão, a tela de Fundo oferece o botão. */
+/** Desligado na 7.16: foto, GIF e vídeo de fundo ficam em cada aparelho. */
 function trazerFundoSeFaltar() {
+  return;
+  // eslint-disable-next-line no-unreachable
   if (!fundoFaltando() || !temAcesso()) return;
   baixarFundoDoDrive().catch((e) => console.warn('Fundo do Drive:', e?.message || e));
 }
 
 function linhaDoFundoNoDrive() {
+  // 7.16: sem Drive no fundo. Só avisa que o arquivo é deste aparelho.
+  return TEM_ARQUIVO.includes(visual.fundo) ? `<p class="explica explica--fraco" style="margin-top:10px">
+      Foto, GIF e vídeo ficam só neste aparelho. A cor e os fundos desenhados vão com a sua conta.</p>` : '';
+  // eslint-disable-next-line no-unreachable
   if (fundoFaltando()) return `<button class="cartao" style="margin-top:10px" onclick="trazerFundoAgora()">
       <span class="pastilha pastilha--verde">${icone('nuvem')}</span>
       <span class="cartao__meio"><div class="chave__nome">Trazer o fundo do Drive</div>
