@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Privacidade · Meus Gastos</title>
+<meta name="color-scheme" content="light dark">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23F5C518'/%3E%3Ctext x='32' y='47' font-family='Georgia,serif' font-size='44' font-weight='700' text-anchor='middle' fill='%23111111'%3E%24%3C/text%3E%3C/svg%3E">
+<style>
+  :root { --fundo:#F7F6F3; --cartao:#fff; --texto:#1B1A16; --apagado:#615E56; --linha:#E4E1D9; --marca:#F5C518; }
+  @media (prefers-color-scheme: dark) {
+    :root { --fundo:#0E0D0A; --cartao:#1C1B17; --texto:#EAE7E0; --apagado:#9C978C; --linha:#332F29; }
+  }
+  * { box-sizing: border-box }
+  body { margin:0; background:var(--fundo); color:var(--texto);
+         font:16px/1.6 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  main { max-width:680px; margin:0 auto; padding:40px 20px 70px; }
+  .marca { width:56px; height:56px; border-radius:16px; background:var(--marca); color:#111;
+           display:grid; place-items:center; font:700 34px Georgia, serif; }
+  h1 { font:700 30px/1.2 Georgia, serif; margin:20px 0 6px; letter-spacing:-0.01em }
+  .data { color:var(--apagado); font-size:14px; margin:0 0 28px }
+  h2 { font-size:18px; margin:30px 0 8px }
+  p, li { color:var(--texto) }
+  ul { padding-left:20px }
+  .caixa { background:var(--cartao); border:1px solid var(--linha); border-radius:16px; padding:16px 18px; margin:20px 0 }
+  a { color:inherit }
+  .voltar { display:inline-block; margin-top:34px; font-weight:600 }
+</style>
+</head>
+<body>
+<main>
+  <div class="marca">$</div>
+  <h1>Privacidade</h1>
+  <p class="data">Atualizada em dezembro de 2026</p>
+
+  <div class="caixa">
+    <b>Resumo:</b> o que você lança é seu. Fica guardado na sua conta, só você
+    vê, e nada é vendido, compartilhado ou usado para anúncio.
+  </div>
+
+  <h2>O que fica guardado</h2>
+  <ul>
+    <li>Seu <b>e-mail</b>, para você entrar na conta e receber os links de confirmação e de nova senha. A senha nunca é guardada em texto: quem cuida dela é o serviço de contas.</li>
+    <li>O que <b>você lança</b> no app: receitas, despesas, devedores, investimentos, observações e os ajustes que você escolhe (como o ajuste do saldo e o dia da fatura).</li>
+    <li>Os <b>dias em que você abriu o app</b>, só para o próprio app.</li>
+  </ul>
+  <p>Não pedimos nome completo, CPF, dados do banco nem senha do banco. O app não se conecta à sua conta bancária.</p>
+
+  <h2>Onde fica e quem vê</h2>
+  <p>
+    Os dados ficam no <b>Supabase</b>, um serviço de banco de dados na nuvem.
+    O banco tem regras que fazem cada conta enxergar só os próprios registros:
+    sem entrar na sua conta, ninguém lê nada, nem outras pessoas que usam o app.
+  </p>
+  <p>
+    Enquanto você está logado, o seu navegador ou celular guarda uma cópia para
+    o app abrir rápido e funcionar sem internet. Ela é apagada quando você sai
+    da conta.
+  </p>
+
+  <h2>Google Drive (opcional)</h2>
+  <p>
+    Se você conectar o <b>seu</b> Google Drive, os comprovantes que anexar e o
+    fundo de tela que escolher vão para uma pasta "Meus Gastos" no seu Drive.
+    O app pede só a permissão de arquivos criados por ele: não vê, não lê e não
+    mexe em nenhum outro arquivo do seu Drive. Na conta do app fica apenas o
+    endereço desses arquivos, para eles aparecerem nos seus outros aparelhos.
+  </p>
+  <p>
+    Os arquivos são seus e ficam no seu Drive mesmo se você desconectar ou
+    parar de usar o app. Para tirar o acesso a qualquer momento, use
+    "Desconectar" nos Ajustes ou a página de permissões da sua Conta Google.
+  </p>
+
+  <h2>O que não fazemos</h2>
+  <ul>
+    <li>Não vendemos nem compartilhamos seus dados.</li>
+    <li>Não mostramos anúncios.</li>
+    <li>Não usamos rastreadores nem ferramentas de análise de terceiros.</li>
+  </ul>
+  <p>O site carrega as fontes do Google Fonts, que recebe o endereço de internet de quem abre a página, como acontece em qualquer site que usa essas fontes.</p>
+
+  <h2>Cookies</h2>
+  <p>O app não usa cookies de propaganda. Ele guarda no próprio aparelho a sessão da conta e as suas preferências de tela, só para funcionar.</p>
+
+  <h2>Seus direitos</h2>
+  <p>
+    Pela LGPD, você pode ver, corrigir, levar e apagar os seus dados. Dentro do
+    app: <b>Ajustes → Seus dados → Backup</b> guarda um arquivo com tudo, e
+    <b>Apagar tudo</b> apaga os lançamentos da conta. Para apagar a conta inteira,
+    escreva para <a href="mailto:naoresponda.meusgastos@gmail.com">naoresponda.meusgastos@gmail.com</a>.
+  </p>
+
+  <h2>Mudanças</h2>
+  <p>Se esta página mudar de um jeito que importe, o app avisa.</p>
+
+  <a class="voltar" href="./">← Voltar para o app</a>
+</main>
+</body>
+</html>
